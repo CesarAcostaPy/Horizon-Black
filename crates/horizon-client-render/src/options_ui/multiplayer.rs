@@ -3,9 +3,9 @@
 use super::*;
 use horizon_hooks::pages::Row as Entry;
 
-const MINT: u32 = 0xff68e7bd;
-const INK: u32 = 0xff101b25;
-const PALETTE: [u32; 6] = [
+pub(super) const MINT: u32 = 0xff68e7bd;
+pub(super) const INK: u32 = 0xff101b25;
+pub(super) const PALETTE: [u32; 6] = [
     0xff74d7ff, 0xffffbd70, 0xff70e5aa, 0xffbfa3ff, 0xff64e1dc, 0xffff9486,
 ];
 const CAPTIONS: [&str; 6] = ["people", "guild", "trade", "plot", "trip", "house"];
@@ -262,7 +262,7 @@ impl Hub {
         }
     }
 }
-fn icon(b: &mut HudBatch, a: &HudAtlas, id: usize, x: f32, y: f32, color: u32) {
+pub(super) fn icon(b: &mut HudBatch, a: &HudAtlas, id: usize, x: f32, y: f32, color: u32) {
     for (row, bits) in ART[id].iter().enumerate() {
         for col in 0..9 {
             if bits & (256 >> col) != 0 {
@@ -271,7 +271,7 @@ fn icon(b: &mut HudBatch, a: &HudAtlas, id: usize, x: f32, y: f32, color: u32) {
         }
     }
 }
-fn line(b: &mut HudBatch, a: &HudAtlas, t: &Text, x: f32, y: f32, w: f32, color: u32) {
+pub(super) fn line(b: &mut HudBatch, a: &HudAtlas, t: &Text, x: f32, y: f32, w: f32, color: u32) {
     if t.is_empty() {
         return;
     }

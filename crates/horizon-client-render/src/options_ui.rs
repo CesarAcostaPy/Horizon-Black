@@ -29,6 +29,7 @@ pub(crate) use values::{chat_delay_label, chat_px, generic, on_off, percent};
 
 mod shell_pages;
 mod multiplayer;
+mod detail;
 
 #[path = "options_ui_wheel.rs"]
 mod wheel;
@@ -2180,6 +2181,11 @@ impl OptionsUi {
         }
     }
     fn scrollbar_x(&self, width: f32) -> f32 {
+        if let Page::Added(i) = self.page()
+            && matches!(pages::title(i), "horizon.mp.title" | "horizon.voice.menu.title")
+        {
+            return (width / 2.).floor() + (width - 16.).min(420.) / 2. - 8.;
+        }
         (width / 2.0).floor()
             + match self.page() {
                 Page::KeyBinds => 178.0,
@@ -2763,7 +2769,12 @@ impl OptionsUi {
         let mut out = Vec::new();
         let mut rows = ListRows::default();
         if let Some(hub) = multiplayer::Hub::read(self.page(), w, h) {
+            self.scroll = 0.;
+            self.row_bands.clear();
             return (hub.widgets, 0.0, 0.0, 0.0);
+        }
+        if let Some(view) = detail::Detail::read(self.page(), w, h) {
+            return view.layout(self, s);
         }
         let page = self.page();
         let cx = (w / 2.0).floor();
@@ -3458,7 +3469,10 @@ impl OptionsUi {
         let in_world = self.in_world;
         ui::menu_background(batch, atlas, 0.0, 0.0, w, h, in_world);
         let list = bottom > top;
-        if list {
+        let detail = detail::Detail::read(page, w, h);
+        if let Some(view) = &detail {
+            view.frame(batch, atlas);
+        } else if list {
             ui::list_background(batch, atlas, top, bottom, in_world);
         }
         let visible = |wd: &Widget| !wd.list || (wd.y < bottom && wd.y + wd.h > top);
@@ -3506,6 +3520,22 @@ impl OptionsUi {
                 });
                 tooltip_rect =
                     (!pointer_over || self.pad_driving).then_some([wd.x, wd.y, wd.w, wd.h]);
+            }
+            if let Some(view) = &detail {
+                let slider = match &wd.kind {
+                    WKind::Slider { opt, value, .. } => Some(self.slider_shown(*opt, *value)),
+                    _ => None,
+                };
+                view.paint(batch, atlas, wd, hover, slider);
+                if !matches!(wd.kind, WKind::Text { .. }) {
+                    crate::widgets::last_narratable(|n| {
+                        narrate_widget(n, s, wd, hover, list_key, framebuffer);
+                    });
+                }
+                if wd.list && (wd.y < top || wd.y + wd.h > bottom) {
+                    batch.clip_since(start, 0.0, top, w, bottom);
+                }
+                continue;
             }
             match &wd.kind {
                 WKind::Button { label, active, act } => {
@@ -3617,7 +3647,9 @@ impl OptionsUi {
             }
         }
         if list {
-            ui::separators(batch, atlas, top, bottom, in_world);
+            if detail.is_none() {
+                ui::separators(batch, atlas, top, bottom, in_world);
+            }
             let sx = self.scrollbar_x(w);
             ui::scrollbar(batch, atlas, sx, top, bottom, content, self.scroll);
         }
