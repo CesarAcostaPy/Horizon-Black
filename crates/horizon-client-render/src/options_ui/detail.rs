@@ -47,13 +47,17 @@ impl Detail {
         if !matches!(
             rows.first(),
             Some(Entry::Button {
-                label: "horizon.land.return" | "horizon.clan.return" | "horizon.plot.return",
+                label: "horizon.find.back_admin"
+                    | "horizon.land.return"
+                    | "horizon.clan.return"
+                    | "horizon.plot.return",
                 ..
             })
         ) {
             return None;
         }
         rows.iter().find_map(|r| match r {
+            Entry::Heading("horizon.find.title") => Some(("horizon.find.title", 1, PALETTE[3])),
             Entry::Heading("horizon.mp.players") => Some(("horizon.mp.players", 1, PALETTE[0])),
             Entry::Heading("horizon.clan.title" | "horizon.clan.allies") => {
                 Some(("horizon.clan.title", 2, PALETTE[1]))
@@ -69,7 +73,23 @@ impl Detail {
     }
 
     pub fn layout(&self, state: &mut OptionsUi, s: &Settings) -> (Vec<Widget>, f32, f32, f32) {
-        let (top, bottom) = (self.y + 34., self.y + self.h - 34.);
+        let searching = self.title == "horizon.find.title";
+        if state.player_search != searching {
+            state.player_search = searching;
+            state.scroll = 0.;
+            state.settings_search.set_value("");
+            state.settings_search.focused = searching;
+            state.focus = searching.then_some(FocusId::Search);
+        }
+        if searching {
+            state.settings_search.x = self.x + 10.;
+            state.settings_search.y = self.y + 35.;
+        }
+        let query = state.settings_search.value.trim().to_ascii_lowercase();
+        let (top, bottom) = (
+            self.y + if searching { 56. } else { 34. },
+            self.y + self.h - 34.,
+        );
         let x = self.x + 10.;
         let width = self.w - 20.;
         let half = ((width - 6.) / 2.).floor();
@@ -129,6 +149,24 @@ impl Detail {
             {
                 continue;
             }
+            let mut row = row;
+            if searching
+                && let Row::Buttons(a, _) = &mut row
+                && let WKind::Button {
+                    label,
+                    act: Act::PageRow(_, r),
+                    ..
+                } = &mut a.kind
+                && let Some(Entry::Cycle {
+                    value: horizon_hooks::pages::Label::Value(name),
+                    ..
+                }) = self.rows.get(*r)
+            {
+                if !name.to_ascii_lowercase().contains(&query) {
+                    continue;
+                }
+                *label = Text::literal(name.clone());
+            }
             bands.begin(&out, y);
             match row {
                 Row::Buttons(mut a, b) => {
@@ -171,6 +209,24 @@ impl Detail {
                 }
                 _ => continue,
             }
+            bands.end(&mut out, y);
+        }
+        if searching && out.is_empty() {
+            bands.begin(&out, y);
+            out.push(Widget {
+                x,
+                y: y + 6.,
+                w: width,
+                h: 10.,
+                kind: WKind::Text {
+                    text: tr("horizon.find.none"),
+                    color: self.accent,
+                    centered: false,
+                },
+                list: true,
+                row: 0,
+            });
+            y += 22.;
             bands.end(&mut out, y);
         }
         let content = y - top;
@@ -345,7 +401,8 @@ impl Detail {
                 if *on { INK } else { u32::MAX },
             );
         } else {
-            let cycle = matches!(entry, Some(Entry::Cycle { .. }));
+            let cycle =
+                self.title != "horizon.find.title" && matches!(entry, Some(Entry::Cycle { .. }));
             if cycle {
                 for i in 0..5 {
                     b.fill(

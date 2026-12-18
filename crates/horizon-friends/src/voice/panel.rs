@@ -18,6 +18,7 @@ enum Section {
 struct State {
     admin: bool,
     size: Option<i32>,
+    picker: Option<Vec<(Option<u128>, String)>>,
     recipient: Option<u128>,
     section: Section,
     voice: bool,
@@ -51,6 +52,7 @@ pub enum Action {
 static STATE: Mutex<State> = Mutex::new(State {
     admin: false,
     size: None,
+    picker: None,
     recipient: None,
     section: Section::Main,
     voice: false,
@@ -90,6 +92,15 @@ pub fn receive(data: &[u8]) {
             .is_some_and(|v| v.admin)
         {
             s.admin = false;
+        }
+        if !m.land.as_ref().is_some_and(|l| {
+            if s.admin {
+                l.island.as_ref().is_some_and(|v| v.admin)
+            } else {
+                l.mine
+            }
+        }) {
+            s.picker = None;
         }
         if m.land.is_none() {
             s.land = false;
@@ -134,7 +145,18 @@ pub fn update(mut players: Vec<(u128, String)>, config: &super::Config) {
         "horizon.voice.input.hint.ptt"
     };
     s.players = players;
-    if !s.players.iter().any(|p| Some(p.0) == s.selected) {
+    if s.picker.is_some() {
+        let mut picker = s.picker.take().unwrap();
+        // Keep a stable action id for each name while the list changes.
+        let mut known: std::collections::HashSet<_> = picker.iter().map(|p| p.0).collect();
+        for (id, name) in &s.players {
+            if known.insert(Some(*id)) {
+                picker.push((Some(*id), name.clone()));
+            }
+        }
+        s.picker = Some(picker);
+    }
+    if !s.land && !s.players.iter().any(|p| Some(p.0) == s.selected) {
         s.selected = s.players.first().map(|p| p.0);
     }
     if let Some(id) = s.selected {
@@ -156,7 +178,42 @@ const PRESETS: [(&str, &str); 5] = [
     ("use,containers", "horizon.plot.both"),
 ];
 impl State {
+    fn open_picker(&mut self, me: Option<String>) {
+        let mut names: Vec<_> = self
+            .players
+            .iter()
+            .filter(|(_, n)| crate::travel::valid_name(n))
+            .map(|(id, n)| (Some(*id), n.clone()))
+            .collect();
+        names.sort_by_cached_key(|p| p.1.to_ascii_lowercase());
+        if let Some(name) = me {
+            names.insert(0, (None, name));
+        }
+        self.picker = Some(names);
+    }
     fn land_act(&mut self, row: usize, act: Act) {
+        if let Some(entries) = &self.picker {
+            if !matches!(act, Act::Press | Act::PressBack) {
+                return;
+            }
+            if row == 0 {
+                self.picker = None;
+                return;
+            }
+            let Some((id, name)) = row.checked_sub(2).and_then(|i| entries.get(i)) else {
+                return;
+            };
+            if id.is_some_and(|v| !self.players.iter().any(|p| p.0 == v && p.1 == *name)) {
+                return;
+            }
+            if self.admin {
+                self.recipient = *id;
+            } else {
+                self.selected = *id;
+            }
+            self.picker = None;
+            return;
+        }
         if self.admin {
             return self.admin_act(row, act);
         }
@@ -190,15 +247,8 @@ impl State {
                 }
             }
             4 if l.owner.is_none() && l.used < l.limit => Some("/isla vista".into()),
-            5 if l.mine && !self.players.is_empty() => {
-                let n = self.players.len();
-                let i = self
-                    .players
-                    .iter()
-                    .position(|p| Some(p.0) == self.selected)
-                    .unwrap_or(0);
-                self.selected =
-                    Some(self.players[(i + if act == Act::Press { 1 } else { n - 1 }) % n].0);
+            5 if l.mine => {
+                self.open_picker(None);
                 None
             }
             6 if l.mine => {
@@ -230,6 +280,26 @@ impl State {
         }
     }
     fn land_rows(&self, rows: &mut Vec<Row>, m: &crate::travel::Menu, l: &crate::travel::Land) {
+        if let Some(entries) = &self.picker {
+            rows.push(Row::button(if self.admin {
+                "horizon.find.back_admin"
+            } else {
+                "horizon.plot.return"
+            }));
+            rows.push(Row::Heading("horizon.find.title"));
+            let online: std::collections::HashSet<_> = self.players.iter().map(|p| p.0).collect();
+            for (id, name) in entries {
+                if id.is_some_and(|v| !online.contains(&v)) {
+                    rows.push(Row::Space(0));
+                    continue;
+                }
+                rows.push(Row::Cycle {
+                    label: "horizon.mp.player",
+                    value: Label::Value(name.clone()),
+                });
+            }
+            return;
+        }
         if self.admin
             && let Some(v) = l.island.as_ref().filter(|v| v.admin)
         {
@@ -279,7 +349,7 @@ impl State {
         if l.mine {
             let player = self.players.iter().find(|p| Some(p.0) == self.selected);
             rows.push(Row::Cycle {
-                label: "horizon.mp.player",
+                label: "horizon.find.choose",
                 value: Label::Value(player.map_or("—", |p| p.1.as_str()).into()),
             });
             rows.push(Row::Cycle {
@@ -1371,7 +1441,7 @@ impl State {
         rows.push(Row::button("horizon.plot.default").active(n != v.size));
         let target = self.target_name(v);
         rows.push(Row::Cycle {
-            label: "horizon.plot.recipient",
+            label: "horizon.find.recipient",
             value: Label::Value(target.unwrap_or("—").into()),
         });
         rows.push(Row::button("horizon.plot.give").active(v.defined && target.is_some()));
@@ -1409,17 +1479,7 @@ impl State {
             4 if v.started => "/isla fin".into(),
             6 if n != v.size => format!("/isla tamano {n}"),
             7 => {
-                let len = self.players.len() + 1;
-                let current = self
-                    .players
-                    .iter()
-                    .position(|p| Some(p.0) == self.recipient)
-                    .map_or(0, |i| i + 1);
-                let next = (current + if act == Act::Press { 1 } else { len - 1 }) % len;
-                self.recipient = next
-                    .checked_sub(1)
-                    .and_then(|i| self.players.get(i))
-                    .map(|p| p.0);
+                self.open_picker(Some(v.me.clone()));
                 return;
             }
             8 if v.defined => {
@@ -1459,6 +1519,21 @@ mod plot_tests {
         }
     }
     #[test]
+    fn picker_preserves_identity_if_someone_leaves() {
+        let mut s = panel(false);
+        s.menu.as_mut().unwrap().land.as_mut().unwrap().mine = true;
+        s.players = vec![(1, "Ana".into()), (2, "Luis".into())];
+        s.navigate(5, Act::Press);
+        s.players.remove(0);
+        s.navigate(2, Act::Press);
+        assert!(s.selected.is_none() && s.picker.is_some());
+        s.navigate(3, Act::Press);
+        assert_eq!(s.selected, Some(2));
+        assert!(s.pending.is_none());
+        s.navigate(7, Act::Press);
+        assert_eq!(s.pending, Some(Action::Command("/trust Luis use".into())));
+    }
+    #[test]
     fn preview_never_claims() {
         let mut s = panel(false);
         s.navigate(10, Act::Press);
@@ -1474,6 +1549,8 @@ mod plot_tests {
         assert!(s.admin);
         s.navigate(5, Act::Slide(59. / 255.));
         s.navigate(7, Act::Press);
+        s.navigate(3, Act::Press);
+        assert!(s.pending.is_none());
         s.navigate(8, Act::Press);
         assert_eq!(
             s.pending.take(),

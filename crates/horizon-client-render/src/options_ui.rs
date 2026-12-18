@@ -27,9 +27,9 @@ pub(crate) use widgets::{button, inactive};
 mod values;
 pub(crate) use values::{chat_delay_label, chat_px, generic, on_off, percent};
 
-mod shell_pages;
-mod multiplayer;
 mod detail;
+mod multiplayer;
+mod shell_pages;
 
 #[path = "options_ui_wheel.rs"]
 mod wheel;
@@ -1547,6 +1547,7 @@ pub struct OptionsUi {
     language_choice: Option<String>,
     language_search: ui::EditBox,
     pub(crate) settings_search: ui::EditBox,
+    player_search: bool,
     /// Browse mods: the registry's projects, filled by the game.
     pub mod_browser: crate::mod_browser::ModBrowser,
     /// The project whose page is open (`Page::ModProject`).
@@ -1657,6 +1658,7 @@ impl Default for OptionsUi {
             language_choice: None,
             language_search: search,
             settings_search,
+            player_search: false,
             mod_browser: Default::default(),
             mod_project: String::new(),
             mods_note: None,
@@ -1968,10 +1970,11 @@ impl OptionsUi {
     }
     fn settings_search_active(&self) -> bool {
         self.settings_search.focused
-            && matches!(
-                self.page(),
-                Page::Video | Page::Controls | Page::KeyBinds | Page::ModBrowser
-            )
+            && (self.player_search
+                || matches!(
+                    self.page(),
+                    Page::Video | Page::Controls | Page::KeyBinds | Page::ModBrowser
+                ))
     }
     pub fn page(&self) -> Page {
         *self.stack.last().unwrap_or(&Page::Main)
@@ -2078,6 +2081,7 @@ impl OptionsUi {
     }
     fn push(&mut self, page: Page) {
         self.stack.push(page);
+        self.player_search = false;
         self.scroll = 0.0;
         self.scrollbar_drag_y = None;
         self.focus = None;
@@ -2182,7 +2186,10 @@ impl OptionsUi {
     }
     fn scrollbar_x(&self, width: f32) -> f32 {
         if let Page::Added(i) = self.page()
-            && matches!(pages::title(i), "horizon.mp.title" | "horizon.voice.menu.title")
+            && matches!(
+                pages::title(i),
+                "horizon.mp.title" | "horizon.voice.menu.title"
+            )
         {
             return (width / 2.).floor() + (width - 16.).min(420.) / 2. - 8.;
         }
@@ -2769,6 +2776,7 @@ impl OptionsUi {
         let mut out = Vec::new();
         let mut rows = ListRows::default();
         if let Some(hub) = multiplayer::Hub::read(self.page(), w, h) {
+            self.player_search = false;
             self.scroll = 0.;
             self.row_bands.clear();
             return (hub.widgets, 0.0, 0.0, 0.0);
@@ -3674,16 +3682,19 @@ impl OptionsUi {
             }
             self.language_search = search;
         }
-        if matches!(
-            self.page(),
-            Page::Video | Page::Controls | Page::KeyBinds | Page::ModBrowser
-        ) {
+        if self.player_search
+            || matches!(
+                self.page(),
+                Page::Video | Page::Controls | Page::KeyBinds | Page::ModBrowser
+            )
+        {
             let mut search = self.settings_search.clone();
             if self.focus == Some(FocusId::Search) {
                 search.focused = true;
             }
             search.draw(batch, atlas, None);
             let hint = match self.page() {
+                _ if self.player_search => "horizon.find.hint",
                 Page::ModBrowser => "horizon.mods.browse.search",
                 _ => "horizon.options.search",
             };
@@ -3694,7 +3705,7 @@ impl OptionsUi {
                     *message = tr(hint).plain();
                 }
             });
-            if search.value.is_empty() && !search.focused {
+            if search.value.is_empty() && (!search.focused || self.player_search) {
                 batch.text_styled(
                     atlas,
                     &tr(hint).with_color(text::GRAY).italic(),
@@ -3863,10 +3874,11 @@ impl OptionsUi {
         self.framebuffer = framebuffer;
         let mut events = Vec::new();
         if !drag
-            && matches!(
-                self.page(),
-                Page::Video | Page::Controls | Page::KeyBinds | Page::ModBrowser
-            )
+            && (self.player_search
+                || matches!(
+                    self.page(),
+                    Page::Video | Page::Controls | Page::KeyBinds | Page::ModBrowser
+                ))
         {
             let search = &mut self.settings_search;
             search.focused = ui::hovered((x, y), search.x, search.y, search.width, search.height);
@@ -4396,6 +4408,7 @@ impl OptionsUi {
         self.selected_pad_action = None;
         self.focus = None;
         self.focus_from_keyboard = false;
+        self.player_search = false;
         self.settings_search.focused = false;
         self.language_search.focused = false;
         self.can_change_value = false;
@@ -4625,6 +4638,26 @@ impl OptionsUi {
             return self.back(s);
         }
 
+        if self.player_search
+            && self.focus == Some(FocusId::Search)
+            && matches!(key, K::Enter | K::NumpadEnter)
+        {
+            let (widgets, ..) = self.layout(s, self.size.0, self.size.1);
+            let mut results = widgets.iter().filter(|wd| wd.list);
+            if let Some(Widget {
+                kind:
+                    WKind::Button {
+                        act: Act::PageRow(p, r),
+                        ..
+                    },
+                ..
+            }) = results.next()
+                && results.next().is_none()
+            {
+                return self.page_act(*p, *r, false);
+            }
+            return Vec::new();
+        }
         // Search field text entry when search box is focused
         if self.focus == Some(FocusId::Search) {
             if key != K::Tab && key != K::ArrowDown {
@@ -4668,7 +4701,8 @@ impl OptionsUi {
 
         // Gather focusables on the current page
         let (widgets, top, bottom, content) = self.layout(s, self.size.0, self.size.1);
-        let has_search = (self.page() == Page::Language) || self.settings_search_active();
+        let has_search =
+            self.player_search || (self.page() == Page::Language) || self.settings_search_active();
         let mut focusables: Vec<(FocusId, [f32; 4], bool)> = Vec::new();
         if has_search {
             let search = if self.page() == Page::Language {

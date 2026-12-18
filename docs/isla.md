@@ -14,6 +14,8 @@ En el servidor, abre **Esc → Multijugador → Parcelas**. Los operadores de ni
 
 Selecciona el bloque especial en la mano principal y apunta a la parte superior del suelo. Sin mover la mira abre **Parcelas → Vista previa**. Aparecerá el perímetro durante 12 segundos solo para ti si la posición es válida. El bloque sigue en tu inventario. Para reclamar, coloca el bloque con clic derecho en el mismo punto. El servidor vuelve a comprobar la parcela en la posición donde realmente lo coloques.
 
+En **Buscar jugador** o **Configurar isla → Buscar destinatario**, escribe parte del nombre del jugador conectado. El filtro ignora mayúsculas y minúsculas. Selecciona el resultado y confirma la acción con **Aplicar** o **Entregar bloque de este tamaño**.
+
 Dentro de la parcela usa **Ver límites** para repetir el efecto. El propietario puede seleccionar a otro jugador en línea y aplicar **Puertas y cofres** sin conceder construcción. **Liberar** exige confirmación y no devuelve el bloque.
 
 ## Preparar el servidor por comandos
