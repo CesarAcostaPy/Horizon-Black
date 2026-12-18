@@ -202,6 +202,8 @@ impl Game<'_> {
         #[cfg(feature = "horizon-extras")]
         self.voice.disconnect();
         #[cfg(feature = "horizon-extras")]
+        { self.travel = Default::default(); }
+        #[cfg(feature = "horizon-extras")]
         self.audio.stop_live_audio("horizon.native.voice", None);
         if self.native_window() && !self.native_client_stopped {
             self.native_client_stopped = true;

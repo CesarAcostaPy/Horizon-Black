@@ -255,3 +255,6 @@ mod tests {
 
 #[cfg(feature = "voice")]
 pub mod voice;
+
+#[cfg(feature = "voice")]
+pub mod travel;

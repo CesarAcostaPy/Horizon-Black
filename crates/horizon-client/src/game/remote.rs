@@ -3192,6 +3192,10 @@ impl Game<'_> {
         self.native_client_packet(&packet);
         match packet {
             #[cfg(feature = "horizon-extras")]
+            C::CustomPayload(p) if p.channel == horizon_friends::travel::CHANNEL => {
+                horizon_friends::voice::panel::receive(&p.data)
+            }
+            #[cfg(feature = "horizon-extras")]
             C::CustomPayload(p) if p.channel == horizon_friends::voice::CHANNEL => {
                 self.voice_received(&p.data)
             }

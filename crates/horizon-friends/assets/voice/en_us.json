@@ -51,5 +51,17 @@
   "horizon.mp.volume": "Voice volume",
   "horizon.mp.mute": "Mute player",
   "horizon.mp.hint": "Click for next · Shift-click for previous",
-  "horizon.mp.empty": "No other players online"
+  "horizon.mp.empty": "No other players online",
+  "horizon.mp.tpa": "Request teleport",
+  "horizon.mp.travel": "Travel",
+  "horizon.mp.spawn": "World spawn",
+  "horizon.mp.back": "Go back",
+  "horizon.mp.accept": "Accept",
+  "horizon.mp.deny": "Decline",
+  "horizon.mp.homes": "My homes",
+  "horizon.mp.home": "Home",
+  "horizon.mp.go": "Travel",
+  "horizon.mp.confirm": "Confirm deletion",
+  "horizon.mp.delete": "Delete",
+  "horizon.mp.save": "Save here"
 }

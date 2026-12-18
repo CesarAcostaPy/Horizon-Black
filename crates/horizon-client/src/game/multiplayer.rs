@@ -2,6 +2,8 @@
 #[serde(default, deny_unknown_fields)]
 struct Modules {
     voice: VoicePolicy,
+    homes: Homes,
+    teleport: Teleport,
 }
 
 #[derive(Default, serde::Deserialize)]
@@ -26,4 +28,39 @@ pub(super) fn voice_policy(root: &std::path::Path) -> (bool, Option<u8>) {
         return (false, None);
     }
     (voice.enabled.unwrap_or(true), voice.range)
+}
+#[derive(Default, serde::Deserialize)]
+#[serde(default, deny_unknown_fields)]
+struct Homes {
+    enabled: Option<bool>,
+    max_homes: Option<usize>,
+}
+#[derive(Default, serde::Deserialize)]
+#[serde(default, deny_unknown_fields)]
+struct Teleport {
+    enabled: Option<bool>,
+    warmup: Option<u64>,
+    cooldown: Option<u64>,
+}
+pub(super) fn travel_policy() -> (usize, bool, u64, u64) {
+    let path = horizon_client::logging::player_dir().join("multiplayer.toml");
+    let policy: Modules = match std::fs::read_to_string(path) {
+        Ok(s) => match toml::from_str(&s) {
+            Ok(m) => m,
+            Err(_) => return (0, false, 0, 0),
+        },
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Modules::default(),
+        Err(_) => return (0, false, 0, 0),
+    };
+    let t = policy.teleport;
+    (
+        if policy.homes.enabled.unwrap_or(true) {
+            policy.homes.max_homes.unwrap_or(3).clamp(1, 16)
+        } else {
+            0
+        },
+        t.enabled.unwrap_or(true),
+        t.warmup.unwrap_or(5).min(60),
+        t.cooldown.unwrap_or(60).min(3600),
+    )
 }

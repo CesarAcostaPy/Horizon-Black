@@ -3,3 +3,13 @@
 enabled = true
 # Distancia máxima de envío en bloques (1 a 48).
 range = 32
+
+[homes]
+enabled = true
+max_homes = 3
+
+[teleport]
+enabled = true
+# Tiempos en segundos
+warmup = 5
+cooldown = 60

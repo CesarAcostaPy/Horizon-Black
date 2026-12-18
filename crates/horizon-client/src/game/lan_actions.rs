@@ -2777,6 +2777,10 @@ impl Game<'_> {
             }
             S::ChatCommand(c) => self.guest_chat_command(host, conn, &c.command),
             #[cfg(feature = "horizon-extras")]
+            S::CustomPayload(p) if p.channel == horizon_friends::travel::CHANNEL => {
+                if p.data == [1] { self.travel_menu(host, conn, true, ""); }
+            }
+            #[cfg(feature = "horizon-extras")]
             S::CustomPayload(p) if p.channel == horizon_friends::voice::CHANNEL => {
                 self.guest_voice(host, conn, &p.data)
             }
@@ -3412,6 +3416,8 @@ impl Game<'_> {
         if canceled {
             return;
         }
+        #[cfg(feature = "horizon-extras")]
+        if self.travel_command(host, conn, command) { return; }
         if self.guest_message_command(host, conn, command, signed.as_ref()) {
             return;
         }

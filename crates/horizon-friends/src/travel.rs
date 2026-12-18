@@ -1,0 +1,108 @@
+use serde::{Deserialize, Serialize};
+use std::{collections::BTreeMap, fs, io, path::Path};
+
+pub const CHANNEL: &str = "horizon:travel";
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+pub struct Point {
+    pub dim: String,
+    pub pos: [i32; 3],
+}
+impl Point {
+    pub fn valid(&self) -> bool {
+        let [x, y, z] = self.pos;
+        x.unsigned_abs() < 30_000_000
+            && z.unsigned_abs() < 30_000_000
+            && (-2048..=2048).contains(&y)
+    }
+}
+pub fn valid_name(s: &str) -> bool {
+    (1..=16).contains(&s.len())
+        && s.bytes()
+            .all(|c| c.is_ascii_alphanumeric() || c == b'_' || c == b'-')
+}
+#[derive(Default, Clone, Serialize, Deserialize)]
+pub struct Menu {
+    pub homes: Vec<String>,
+    pub limit: usize,
+    pub travel: bool,
+    pub requester: Option<String>,
+    pub back: bool,
+    pub message: String,
+}
+impl Menu {
+    pub fn decode(data: &[u8]) -> Option<Self> {
+        if data.len() > 2048 {
+            return None;
+        }
+        let m: Self = serde_json::from_slice(data).ok()?;
+        (m.limit <= 16
+            && m.homes.len() <= 16
+            && m.homes.iter().all(|s| valid_name(s))
+            && m.requester.as_ref().is_none_or(|s| valid_name(s))
+            && m.message.chars().count() <= 160)
+            .then_some(m)
+    }
+}
+pub type Homes = BTreeMap<String, Point>;
+fn file(root: &Path, id: u128) -> io::Result<std::path::PathBuf> {
+    if root.as_os_str().is_empty() {
+        return Err(io::ErrorKind::NotFound.into());
+    }
+    Ok(root
+        .join("data/horizon/homes")
+        .join(format!("{id:032x}.json")))
+}
+pub fn read(root: &Path, id: u128) -> io::Result<Homes> {
+    let bytes = match fs::read(file(root, id)?) {
+        Ok(b) => b,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(Homes::new()),
+        Err(e) => return Err(e),
+    };
+    let h: Homes = serde_json::from_slice(&bytes)?;
+    if h.len() > 16 || h.iter().any(|(k, p)| !valid_name(k) || !p.valid()) {
+        return Err(io::ErrorKind::InvalidData.into());
+    }
+    Ok(h)
+}
+pub fn write(root: &Path, id: u128, h: &Homes) -> io::Result<()> {
+    let p = file(root, id)?;
+    fs::create_dir_all(p.parent().unwrap())?;
+    let tmp = p.with_extension("tmp");
+    fs::write(&tmp, serde_json::to_vec_pretty(h)?)?;
+    fs::rename(tmp, p)
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn isolated_and_persistent() {
+        let dir = std::env::temp_dir().join(format!("horizon-home-test-{}", std::process::id()));
+        let mut h = Homes::new();
+        h.insert(
+            "mina".into(),
+            Point {
+                dim: "minecraft:overworld".into(),
+                pos: [-4, 64, 10],
+            },
+        );
+        write(&dir, 1, &h).unwrap();
+        assert_eq!(read(&dir, 1).unwrap(), h);
+        assert!(read(&dir, 2).unwrap().is_empty());
+        assert!(read(&dir.join("other"), 1).unwrap().is_empty());
+        write(&dir, 1, &Homes::new()).unwrap();
+        assert!(read(&dir, 1).unwrap().is_empty());
+        fs::remove_file(file(&dir, 1).unwrap()).unwrap();
+    }
+    #[test]
+    fn rejects_invalid_menu() {
+        for name in ["", "../x", "a b", "a\n/tp", "01234567890123456"] {
+            assert!(!valid_name(name));
+        }
+        let m = Menu {
+            homes: vec!["x /op".into()],
+            ..Default::default()
+        };
+        assert!(Menu::decode(&serde_json::to_vec(&m).unwrap()).is_none());
+        assert!(Menu::decode(&[0; 2049]).is_none());
+    }
+}

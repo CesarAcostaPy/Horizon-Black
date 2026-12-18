@@ -169,6 +169,8 @@ mod setblock_order_tests;
 #[cfg(feature = "horizon-extras")]
 mod multiplayer;
 #[cfg(feature = "horizon-extras")]
+mod travel;
+#[cfg(feature = "horizon-extras")]
 mod voice;
 // Without Play with Friends: nothing shared, no Friends button (game/friends_off.rs).
 #[cfg(test)]
@@ -2391,6 +2393,8 @@ struct Game<'a> {
     audio: Audio,
     #[cfg(feature = "horizon-extras")]
     voice: voice::Voice,
+    #[cfg(feature = "horizon-extras")]
+    travel: travel::Travel,
     music: horizon_client::music::MusicManager,
     /// The tracks native mods play over the music (`native_music_layers`).
     music_layers: horizon_client::music::MusicLayers,
@@ -11511,6 +11515,8 @@ impl<'a> Game<'a> {
             audio,
             #[cfg(feature = "horizon-extras")]
             voice: Default::default(),
+            #[cfg(feature = "horizon-extras")]
+            travel: Default::default(),
             music: {
                 // The manager starts with the saved option (MusicManager's constructor).
                 let mut music = horizon_client::music::MusicManager::default();

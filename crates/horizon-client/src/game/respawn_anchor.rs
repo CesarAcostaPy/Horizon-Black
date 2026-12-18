@@ -423,7 +423,7 @@ impl Game<'_> {
             .is_some_and(|s| s.contains(block))
     }
     /// `DismountHelper.findSafeDismountLocation` for a standing player.
-    fn safe_dismount_location(&self, p: [i32; 3], check_dangerous: bool) -> Option<Vec3> {
+    pub(super) fn safe_dismount_location(&self, p: [i32; 3], check_dangerous: bool) -> Option<Vec3> {
         self.stand_up_level()
             .safe_dismount_location(StandUpType::PLAYER, p, check_dangerous)
     }

@@ -51,5 +51,17 @@
   "horizon.mp.volume": "Volumen de voz",
   "horizon.mp.mute": "Silenciar jugador",
   "horizon.mp.hint": "Clic para avanzar · Mayús + clic para volver",
-  "horizon.mp.empty": "No hay otros jugadores en línea"
+  "horizon.mp.empty": "No hay otros jugadores en línea",
+  "horizon.mp.tpa": "Solicitar teletransporte",
+  "horizon.mp.travel": "Viajes",
+  "horizon.mp.spawn": "Punto de aparición",
+  "horizon.mp.back": "Regresar",
+  "horizon.mp.accept": "Aceptar",
+  "horizon.mp.deny": "Rechazar",
+  "horizon.mp.homes": "Mis hogares",
+  "horizon.mp.home": "Hogar",
+  "horizon.mp.go": "Viajar",
+  "horizon.mp.confirm": "Confirmar borrado",
+  "horizon.mp.delete": "Eliminar",
+  "horizon.mp.save": "Guardar aquí"
 }

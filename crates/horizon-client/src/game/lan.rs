@@ -2631,6 +2631,8 @@ impl Game<'_> {
         };
         // What the tick sends a guest goes to its connection at the end.
         let holding = lan::Holding::start();
+        #[cfg(feature = "horizon-extras")]
+        self.tick_travel(&mut host);
         self.register_native_commands(&mut host);
         self.resend_native_trees(&mut host);
         // The host's own commands' (and command blocks') players moving

@@ -8,6 +8,8 @@ pub(super) fn horizon_channel(channel: &str) -> bool {
     [
         #[cfg(feature = "horizon-extras")]
         horizon_friends::voice::CHANNEL,
+        #[cfg(feature = "horizon-extras")]
+        horizon_friends::travel::CHANNEL,
         horizon_protocol::quiet::CHANNEL,
         horizon_protocol::mod_net::CHANNEL,
         horizon_client::lod_net::CHANNEL,

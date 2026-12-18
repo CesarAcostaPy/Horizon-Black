@@ -193,19 +193,35 @@ impl Game<'_> {
                 .is_some_and(|p| p.id() == panel::ID)
         {
             self.voice.reload();
+            if self.remote.is_some()
+                && self
+                    .travel
+                    .query
+                    .is_none_or(|t| t.elapsed() >= Duration::from_secs(4))
+            {
+                self.travel.query = Some(Instant::now());
+                self.send(play::Serverbound::CustomPayload(CustomPayload {
+                    channel: horizon_friends::travel::CHANNEL.into(),
+                    data: vec![1],
+                }));
+            }
             let players = self
                 .remote
                 .as_ref()
                 .map(|r| r.social_players())
                 .unwrap_or_default();
             if let Some(action) = panel::take() {
+                if let Action::Command(ref cmd) = action {
+                    self.send_chat(cmd);
+                    return;
+                }
                 if action == Action::Settings {
                     self.open_voice_menu(false);
                     return;
                 }
                 let id = match action {
                     Action::Mute(id, _) | Action::Volume(id, _) => id,
-                    Action::Settings => return,
+                    Action::Settings | Action::Command(_) => return,
                 };
                 if players.iter().any(|p| p.0 == id) {
                     let key = format!("{id:032x}");
@@ -223,7 +239,7 @@ impl Game<'_> {
                         Action::Volume(_, v) => {
                             config.player_volume.insert(key, v);
                         }
-                        Action::Settings => {}
+                        Action::Settings | Action::Command(_) => {}
                     }
                     self.audio.stop_live_audio("horizon.native.voice", Some(id));
                     self.voice.speakers.remove(&id);
