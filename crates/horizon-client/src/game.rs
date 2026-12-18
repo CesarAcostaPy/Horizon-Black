@@ -167,6 +167,8 @@ mod held_items;
 #[cfg(test)]
 mod setblock_order_tests;
 #[cfg(feature = "horizon-extras")]
+mod multiplayer;
+#[cfg(feature = "horizon-extras")]
 mod voice;
 // Without Play with Friends: nothing shared, no Friends button (game/friends_off.rs).
 #[cfg(test)]

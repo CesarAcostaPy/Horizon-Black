@@ -39,6 +39,7 @@ static PAGE: VoicePage = VoicePage;
 
 pub fn register() {
     let _ = pages::register(&PAGE);
+    let _ = pages::register(&super::panel::PANEL);
     let _ = horizon_platform::lang::register(&[
         ("en_us", include_str!("../../assets/voice/en_us.json")),
         ("es_es", include_str!("../../assets/voice/es_es.json")),
@@ -59,7 +60,7 @@ impl Page for VoicePage {
         "horizon.voice.menu.title"
     }
     fn place(&self) -> Place {
-        Place::Pause
+        Place::HorizonSettings
     }
     fn rows(&self, rows: &mut Vec<Row>) {
         let state = STATE.lock().unwrap();

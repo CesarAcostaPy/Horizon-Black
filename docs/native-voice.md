@@ -8,9 +8,33 @@ Un servidor Java, Paper o Spigot necesita un plugin compatible: activar una
 propiedad en un servidor Java vanilla no agrega el protocolo.
 No es compatible con el protocolo de Simple Voice Chat y no contiene su código.
 
+## Panel multijugador
+
+Abre **Esc → Multijugador**. Pulsa el nombre para elegir al siguiente jugador
+o usa Mayús + clic para retroceder. El volumen individual (0–200 %) multiplica
+el volumen general. Silenciar a alguien solo afecta a lo que tú escuchas.
+El juego guarda ambos ajustes por UUID en tu perfil. Para volver al volumen
+original, selecciona 100 %. Si estás solo, puedes configurar tu micrófono.
+
+## Configuración del servidor
+
+Copia [multiplayer.example.toml](multiplayer.example.toml) como
+**multiplayer.toml** en la carpeta que contiene horizon-voice.json del anfitrión
+o servidor. El archivo es opcional. La sección [voice] admite dos ajustes.
+
+- **enabled** permite que el mundo autorice la voz. Con false se bloquea
+  incluso si el anfitrión la activó. Con true se respeta el permiso del mundo
+  o la propiedad horizon-voice-chat del servidor dedicado.
+- **range** limita el envío a distancias menores que el valor elegido, de
+  1 a 48 bloques. La muestra usa 32. Si se omite, se usan 48.
+
+Los cambios se leen durante la actividad de voz, aproximadamente cada segundo.
+Un archivo ilegible, una clave desconocida o un valor inválido bloquean la
+retransmisión hasta que se corrija. Los clientes conservan su configuración.
+
 ## Probar entre dos personas
 
-El menú se abre con **Esc → Chat de voz...**. Usa los botones y el deslizador
+El menú se abre con **Esc → Multijugador → Chat de voz...**. Usa los botones y el deslizador
 de Minecraft: activa tu voz, ajusta el volumen y consulta la autorización.
 Puedes elegir **Pulsar para hablar** o **Micrófono abierto**, activar RNNoise
 y silenciar solo tu micrófono sin dejar de oír. Las configuraciones anteriores
@@ -42,7 +66,7 @@ Hecho vuelve a la pantalla anterior.
 3. Ambos escriben `/hvoice on` en el chat.
 4. Esperen el mensaje de autorización y mantengan **V** para hablar.
 5. Acérquense: la voz tiene posición estéreo y disminuye con la distancia.
-   El servidor solo envía voz dentro de 48 bloques y en la misma dimensión.
+   El servidor solo envía voz dentro del alcance configurado (48 bloques por defecto) y en la misma dimensión.
 
 La voz y el permiso del anfitrión están apagados por defecto. El micrófono solo
 se abre después de activar la voz y recibir autorización. En modo pulsar para hablar solo se transmiten muestras al mantener V. En

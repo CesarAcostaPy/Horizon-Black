@@ -1,0 +1,5 @@
+[voice]
+# La autorización del mundo o de server.properties sigue siendo necesaria.
+enabled = true
+# Distancia máxima de envío en bloques (1 a 48).
+range = 32

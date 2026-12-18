@@ -11238,6 +11238,11 @@ impl Remote {
             .map(String::as_str)
     }
     /// Listed UUIDs always have a tab entry; removal clears both together.
+    #[cfg(feature = "horizon-extras")]
+    pub(super) fn social_players(&self) -> Vec<(u128, String)> {
+        self.listed.iter().filter(|id| **id != self.profile)
+            .filter_map(|id| self.tab_players.get(id).map(|p| (*id, p.name.clone()))).collect()
+    }
     pub(super) fn listed_player_count(&self) -> usize {
         self.listed.len()
     }

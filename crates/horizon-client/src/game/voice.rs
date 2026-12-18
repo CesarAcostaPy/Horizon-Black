@@ -45,6 +45,10 @@ impl Voice {
             self.config = Config::load(&horizon_client::logging::player_dir());
             self.server_enabled =
                 horizon_voice::server_enabled(&horizon_client::logging::player_dir(), &self.config);
+            let (enabled, range) =
+                super::multiplayer::voice_policy(&horizon_client::logging::player_dir());
+            self.server_enabled &= enabled;
+            self.relay.range = range;
             self.updated = Some(Instant::now());
         }
     }
@@ -65,6 +69,7 @@ impl Voice {
     }
     pub(super) fn disconnect(&mut self) {
         self.stop();
+        horizon_voice::panel::reset();
         self.allowed = false;
         self.hello = None;
         self.failed = false;
@@ -180,7 +185,55 @@ impl Game<'_> {
         }
     }
     pub(super) fn voice_menu_sync(&mut self) {
+        use horizon_voice::panel::{self, Action};
         use horizon_voice::ui::{self, Change, Context};
+        if let horizon_client::options_ui::Page::Added(index) = self.ui.options.page()
+            && horizon_hooks::pages::engine::all()
+                .get(index)
+                .is_some_and(|p| p.id() == panel::ID)
+        {
+            self.voice.reload();
+            let players = self
+                .remote
+                .as_ref()
+                .map(|r| r.social_players())
+                .unwrap_or_default();
+            if let Some(action) = panel::take() {
+                if action == Action::Settings {
+                    self.open_voice_menu(false);
+                    return;
+                }
+                let id = match action {
+                    Action::Mute(id, _) | Action::Volume(id, _) => id,
+                    Action::Settings => return,
+                };
+                if players.iter().any(|p| p.0 == id) {
+                    let key = format!("{id:032x}");
+                    let config = &mut self.voice.config;
+                    match action {
+                        Action::Mute(_, on) => {
+                            config.muted.retain(|k| k != &key);
+                            if on {
+                                config.muted.push(key);
+                            }
+                        }
+                        Action::Volume(_, 100) => {
+                            config.player_volume.remove(&key);
+                        }
+                        Action::Volume(_, v) => {
+                            config.player_volume.insert(key, v);
+                        }
+                        Action::Settings => {}
+                    }
+                    self.audio.stop_live_audio("horizon.native.voice", Some(id));
+                    self.voice.speakers.remove(&id);
+                    if !self.voice.save() {
+                        self.say_system_now(&Text::tr("horizon.voice.save_error", &[]));
+                    }
+                }
+            }
+            panel::update(players, &self.voice.config);
+        }
         if let horizon_client::options_ui::Page::Added(index) = self.ui.options.page()
             && horizon_hooks::pages::engine::all()
                 .get(index)
@@ -429,9 +482,18 @@ impl Game<'_> {
         if samples[..n].iter().map(|x| x * x).sum::<f32>() / n.max(1) as f32 > 0.000025 {
             speaker.speaking = Some(Instant::now());
         }
+        let gain = f32::from(
+            self.voice
+                .config
+                .player_volume
+                .get(&format!("{uuid:032x}"))
+                .copied()
+                .unwrap_or(100)
+                .min(200),
+        ) / 100.0;
         for sample in &mut samples[..n] {
             *sample = if sample.is_finite() {
-                (*sample * self.voice.config.volume).clamp(-1.0, 1.0)
+                (*sample * self.voice.config.volume * gain).clamp(-1.0, 1.0)
             } else {
                 0.0
             };

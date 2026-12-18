@@ -1,6 +1,7 @@
 //! Opt-in Horizon voice. Independent protocol; no Simple Voice Chat source.
 pub mod devices;
 pub mod feedback;
+pub mod panel;
 #[cfg(feature = "audio")]
 pub mod processing;
 pub mod ui;
@@ -33,6 +34,7 @@ pub struct Config {
     pub server_enabled: bool,
     pub volume: f32,
     pub muted: Vec<String>,
+    pub player_volume: HashMap<String, u16>,
     pub input_device: Option<String>,
 }
 impl Default for Config {
@@ -45,6 +47,7 @@ impl Default for Config {
             server_enabled: false,
             volume: 1.0,
             muted: Vec::new(),
+            player_volume: HashMap::new(),
             input_device: None,
         }
     }
@@ -137,6 +140,7 @@ struct Peer {
 }
 #[derive(Default)]
 pub struct Relay {
+    pub range: Option<u8>,
     peers: HashMap<u32, Peer>,
 }
 impl Relay {
@@ -227,7 +231,7 @@ impl Relay {
                         .zip(speaker.position)
                         .map(|(a, b)| (a - b).powi(2))
                         .sum::<f64>()
-                        < RANGE * RANGE
+                        < self.range.map_or(RANGE, f64::from).powi(2)
             })
             .map(|p| (p.conn, output.clone()))
             .collect()
@@ -313,6 +317,13 @@ mod tests {
         assert_eq!(who, 1);
         assert_eq!(position, [0.0, 65.62, 0.0]);
         assert!(relay.receive(1, &packet, &players, true, now).is_empty());
+        relay.range = Some(2);
+        assert!(
+            relay
+                .receive(1, &microphone(2, &[7]).unwrap(), &players, true, now)
+                .is_empty()
+        );
+        relay.range = None;
         relay.receive(2, LEAVE, &players, true, now);
         assert!(
             relay
