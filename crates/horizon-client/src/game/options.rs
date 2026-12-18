@@ -178,6 +178,8 @@ impl Game<'_> {
         }
     }
     pub(super) fn draw_options(&mut self, batch: &mut HudBatch) {
+        #[cfg(feature = "horizon-extras")]
+        self.voice_menu_sync();
         self.watch_pack_folder();
         let context = self.controller_settings_context();
         let mut ui = std::mem::take(&mut self.ui.options);
@@ -358,6 +360,8 @@ impl Game<'_> {
         self.handle_option_events(events)
     }
     pub(super) fn handle_option_events(&mut self, events: Vec<Event>) -> Result<()> {
+        #[cfg(feature = "horizon-extras")]
+        self.voice_menu_sync();
         for e in events {
             match e {
                 Event::ButtonClick => self.audio.play_button_click(),

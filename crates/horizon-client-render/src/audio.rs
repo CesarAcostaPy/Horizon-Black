@@ -148,6 +148,27 @@ enum Lost {
 }
 #[cfg(any(feature = "audio", test))]
 impl Mixer {
+    fn stop_mod_audio(&mut self, namespace: &str, source: Option<u128>) {
+        self.mod_audio
+            .retain(|s| s.mod_id != namespace || source.is_some_and(|id| s.source != id));
+    }
+    fn trim_live_audio(&mut self, namespace: &str, source: u128) {
+        if let Some(s) = self
+            .mod_audio
+            .iter_mut()
+            .find(|s| s.mod_id == namespace && s.source == source)
+        {
+            let queued: f64 = s
+                .chunks
+                .iter()
+                .map(|c| c.samples.len() as f64 / f64::from(c.rate))
+                .sum();
+            if queued > 0.12 {
+                s.chunks.clear();
+                s.played = 0.0;
+            }
+        }
+    }
     /// An error from the stream at `now`; `gone` when it said its device is
     /// (`DeviceNotAvailable`), otherwise a backend error such as ALSA's POLLERR.
     fn stream_error(&mut self, gone: bool, now: std::time::Instant) {
@@ -529,6 +550,27 @@ pub struct CapturedSound {
 }
 
 impl Audio {
+    /// Real-time mono audio: discard a stale queue rather than play delayed speech.
+    pub fn push_live_audio(
+        &self,
+        namespace: &str,
+        source: u128,
+        samples: &[f32],
+        rate: u32,
+        at: Option<[f64; 3]>,
+    ) -> bool {
+        if let Ok(mut mixer) = self.backend.mixer.lock() {
+            mixer.trim_live_audio(namespace, source);
+            return mixer.push_mod_audio(namespace, source, samples, rate, at);
+        }
+        false
+    }
+    /// Stop queued live audio immediately, for one speaker or the whole namespace.
+    pub fn stop_live_audio(&self, namespace: &str, source: Option<u128>) {
+        if let Ok(mut mixer) = self.backend.mixer.lock() {
+            mixer.stop_mod_audio(namespace, source);
+        }
+    }
     /// Plays a mod's audio (`Host::push_voice`): mono samples, -1 to 1, at `rate`, behind what
     /// `source` of `mod_id` already has waiting; `at` places them for distance and direction.
     pub fn push_voice(
@@ -3142,6 +3184,18 @@ mod tests {
         assert_eq!(level(&audio), [0.0; 2]);
     }
 
+    #[test]
+    fn live_audio_drops_stale_chunks_and_mutes_only_its_source() {
+        let mut m = Mixer::default();
+        assert!(m.push_mod_audio("live", 1, &[0.2; 3200], 16_000, None));
+        assert!(m.push_mod_audio("other", 1, &[0.1; 320], 16_000, None));
+        m.trim_live_audio("live", 1);
+        assert!(m.mod_audio[0].chunks.is_empty());
+        assert!(m.push_mod_audio("live", 1, &[0.3; 320], 16_000, None));
+        m.stop_mod_audio("live", Some(1));
+        assert_eq!(m.mod_audio.len(), 1);
+        assert_eq!(m.mod_audio[0].mod_id, "other");
+    }
     #[test]
     fn each_mod_audio_source_plays_its_own_chunks_in_order() {
         let mut m = Mixer::default();

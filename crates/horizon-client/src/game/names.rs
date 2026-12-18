@@ -382,6 +382,8 @@ impl Game<'_> {
                         m.position.z.floor() as i32,
                     );
                     tags.push(NameTag {
+                        #[cfg(feature = "horizon-extras")]
+                        voice: None,
                         at: p,
                         lines: vec![(text, 0.0)],
                         light: l,
@@ -431,6 +433,12 @@ impl Game<'_> {
                 m.position.z.floor() as i32,
             );
             tags.push(NameTag {
+                #[cfg(feature = "horizon-extras")]
+                voice: if player {
+                    self.remote_player_uuid(m.id)
+                } else {
+                    None
+                },
                 at,
                 lines,
                 light: l,
@@ -527,6 +535,8 @@ impl Game<'_> {
                 at.z.floor() as i32,
             );
             tags.push(NameTag {
+                #[cfg(feature = "horizon-extras")]
+                voice: None,
                 at: glam::DVec3::new(at.x, at.y + height + 0.5, at.z),
                 lines,
                 light: l,
@@ -578,6 +588,8 @@ impl Game<'_> {
                 // 0.3 toward its facing and -0.25 vertically.
                 let step = frame.step();
                 tags.push(NameTag {
+                    #[cfg(feature = "horizon-extras")]
+                    voice: None,
                     at: center
                         + glam::DVec3::new(
                             f64::from(step[0] as f32 * 0.3),
@@ -623,6 +635,11 @@ impl Game<'_> {
             self.view_frustum.as_ref(),
         ) {
             let o = tag.at - camera;
+            #[cfg(feature = "horizon-extras")]
+            if tag.voice.is_some_and(|uuid| self.voice_speaking(uuid)) {
+                self.mark_entity(out.len(), "minecraft:name_tag");
+                self.voice_world_icon(o, out);
+            }
             // `gbuffers_entities` draws name tag text (2.3); a sneaking player's faded tag, on its
             // background, blends.
             if tag.discrete {
@@ -934,6 +951,8 @@ pub(super) fn cosmetic_lift(top: f32, scale: f32) -> f64 {
 /// A name tag: where it hangs, its lines (text, lift), the packed light at
 /// the entity and whether it is discrete.
 struct NameTag {
+    #[cfg(feature = "horizon-extras")]
+    voice: Option<u128>,
     at: glam::DVec3,
     lines: Vec<(Text, f64)>,
     light: u8,

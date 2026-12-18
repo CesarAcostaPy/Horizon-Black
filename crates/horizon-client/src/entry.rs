@@ -28,6 +28,8 @@ pub fn main_with(mods: crate::mod_api::Mods) {
     crash::on_report(horizon_client::telemetry::keep_crash);
     // Crates above the engine registered their hooks before this (horizon-official's `main`),
     // then the Horizon parts still in this crate; none registers after this point.
+    #[cfg(feature = "horizon-extras")]
+    horizon_friends::voice::ui::register();
     game::player_hooks::register();
     horizon_hooks::engine::seal();
     // The text crates ship (`horizon_hooks::lang`), loaded with the game's own languages.

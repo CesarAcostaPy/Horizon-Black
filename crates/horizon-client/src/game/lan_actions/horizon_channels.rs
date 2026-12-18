@@ -6,6 +6,8 @@ use horizon_protocol::packets::play::Serverbound as S;
 /// `lan_guest_packet` (its `CustomPayload` arms), not for the mods.
 pub(super) fn horizon_channel(channel: &str) -> bool {
     [
+        #[cfg(feature = "horizon-extras")]
+        horizon_friends::voice::CHANNEL,
         horizon_protocol::quiet::CHANNEL,
         horizon_protocol::mod_net::CHANNEL,
         horizon_client::lod_net::CHANNEL,

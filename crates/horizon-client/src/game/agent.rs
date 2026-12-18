@@ -601,6 +601,10 @@ impl Game<'_> {
         self.repro
             .fill_summary(&mut input, self.input_trace.events());
         state["input"] = input;
+        #[cfg(feature = "horizon-extras")]
+        {
+            state["voice"] = self.voice_status();
+        }
         state
     }
 

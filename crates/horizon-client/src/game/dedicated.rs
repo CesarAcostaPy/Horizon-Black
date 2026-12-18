@@ -423,6 +423,8 @@ pub(super) fn preflight(options: &mut Options) -> Result<bool> {
     let mut world = None;
     let mut port = None;
     let mut init_settings = false;
+    #[cfg(feature = "horizon-extras")]
+    let mut voice_chat = None;
     let mut it = args.iter();
     while let Some(arg) = it.next() {
         let name = arg.trim_start_matches('-');
@@ -436,9 +438,17 @@ pub(super) fn preflight(options: &mut Options) -> Result<bool> {
             | "safeMode"
             | "jfrProfile" => {}
             "initSettings" => init_settings = true,
+            #[cfg(feature = "horizon-extras")]
+            "voice-chat" => {
+                voice_chat = Some(
+                    it.next()
+                        .ok_or("--voice-chat needs true or false")?
+                        .parse::<bool>()?,
+                )
+            }
             "help" => {
                 eprintln!(
-                    "Option                Description\n------                -----------\n--help\n--initSettings        Initializes 'server.properties' and 'eula.txt', then quits\n--nogui\n--port <Integer>      (default: -1)\n--universe <String>   (default: .)\n--world <String>"
+                    "Option                Description\n------                -----------\n--help\n--initSettings        Initializes 'server.properties' and 'eula.txt', then quits\n--nogui\n--port <Integer>      (default: -1)\n--universe <String>   (default: .)\n--world <String>\n--voice-chat <true|false>  Allow native proximity voice (Horizon extras)"
                 );
                 return Ok(false);
             }
@@ -460,6 +470,17 @@ pub(super) fn preflight(options: &mut Options) -> Result<bool> {
     let started = Instant::now();
     let settings = PathBuf::from("server.properties");
     let props = ServerProperties::from_file(&settings, &mut SystemEntropy::default())?;
+    #[cfg(feature = "horizon-extras")]
+    let props = {
+        let mut props = props;
+        let key = "horizon-voice-chat";
+        if let Some(enabled) = voice_chat {
+            props.raw.put(key, enabled.to_string());
+        } else if props.raw.get(key).is_none() {
+            props.raw.put(key, "false".into());
+        }
+        props
+    };
     for w in &props.warnings {
         log("WARN", w);
     }

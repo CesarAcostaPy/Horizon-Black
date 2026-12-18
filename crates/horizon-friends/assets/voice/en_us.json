@@ -1,0 +1,23 @@
+{
+  "horizon.voice.input.mode": "Microphone mode",
+  "horizon.voice.input.open": "Open microphone",
+  "horizon.voice.input.ptt": "Push to talk",
+  "horizon.voice.input.noise": "Noise reduction (RNNoise)",
+  "horizon.voice.input.mute": "Mute microphone",
+  "horizon.voice.input.hint.open": "Open microphone: voice activates automatically",
+  "horizon.voice.input.hint.ptt": "Hold V to speak (48 blocks)",
+  "horizon.voice.input.hud.off": "Voice off",
+  "horizon.voice.input.hud.muted": "Microphone muted",
+  "horizon.voice.input.hud.waiting": "Waiting for server",
+  "horizon.voice.input.hud.error": "Microphone error",
+  "horizon.voice.input.hud.ready.open": "Open microphone",
+  "horizon.voice.input.hud.ready.ptt": "Hold V",
+  "horizon.voice.input.hud.speaking": "Speaking",
+  "horizon.voice.input.enabled.open": "Voice enabled in open-microphone mode. Waiting for server authorization.",
+  "horizon.voice.input.allowed.open": "The server allows voice. Your microphone activates automatically when you speak.",
+  "horizon.voice.input.device": "Input microphone",
+  "horizon.voice.input.device.default": "System default",
+  "horizon.voice.input.device.refresh": "Refresh microphones",
+  "horizon.voice.input.device.missing": "Selected microphone is unavailable: reconnect it or select another",
+  "horizon.voice.input.device.help": "Click to cycle microphones. Shift-click goes backwards."
+}

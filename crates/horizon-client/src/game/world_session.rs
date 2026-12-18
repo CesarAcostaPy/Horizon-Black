@@ -199,6 +199,10 @@ impl Game<'_> {
     }
 
     pub(super) fn save_for_exit(&mut self) -> Result<()> {
+        #[cfg(feature = "horizon-extras")]
+        self.voice.disconnect();
+        #[cfg(feature = "horizon-extras")]
+        self.audio.stop_live_audio("horizon.native.voice", None);
         if self.native_window() && !self.native_client_stopped {
             self.native_client_stopped = true;
             self.native_client_stopping();

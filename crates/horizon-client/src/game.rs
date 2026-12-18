@@ -166,6 +166,8 @@ mod friends;
 mod held_items;
 #[cfg(test)]
 mod setblock_order_tests;
+#[cfg(feature = "horizon-extras")]
+mod voice;
 // Without Play with Friends: nothing shared, no Friends button (game/friends_off.rs).
 #[cfg(test)]
 mod entity_inside_tests;
@@ -2385,6 +2387,8 @@ struct Game<'a> {
     player_autosaves: horizon_client::lan::playerdata::Autosaves,
     session_lock: Option<horizon_client::save::SessionLock>,
     audio: Audio,
+    #[cfg(feature = "horizon-extras")]
+    voice: voice::Voice,
     music: horizon_client::music::MusicManager,
     /// The tracks native mods play over the music (`native_music_layers`).
     music_layers: horizon_client::music::MusicLayers,
@@ -11067,6 +11071,9 @@ impl Game<'_> {
                         horizon_client::social::tick();
                         // Minecraft.tick: ClientTickEvent.Pre before any of it.
                         self.native_client_tick_pre();
+                        // Voice input must release push-to-talk even while a menu pauses the world.
+                        #[cfg(feature = "horizon-extras")]
+                        self.voice_tick();
                         if self.title.is_none() && !self.pause {
                             if self.tick_script.armed() {
                                 self.tick_script_step(event_loop);
@@ -11500,6 +11507,8 @@ impl<'a> Game<'a> {
             player_autosaves: Default::default(),
             session_lock: None,
             audio,
+            #[cfg(feature = "horizon-extras")]
+            voice: Default::default(),
             music: {
                 // The manager starts with the saved option (MusicManager's constructor).
                 let mut music = horizon_client::music::MusicManager::default();

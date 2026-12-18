@@ -1639,6 +1639,10 @@ impl Game<'_> {
     /// (a proxy's reconfiguration too), but the chat: joining clears it and a
     /// reconfiguration keeps it (`ChatComponent.storeState`).
     fn hud_disconnected(&mut self) {
+        #[cfg(feature = "horizon-extras")]
+        self.voice.disconnect();
+        #[cfg(feature = "horizon-extras")]
+        self.audio.stop_live_audio("horizon.native.voice", None);
         self.tab_list.reset();
         self.boss_overlay.reset();
         self.adv.toasts.clear();
@@ -3187,6 +3191,10 @@ impl Game<'_> {
     pub(super) fn handle_packet(&mut self, packet: C) -> Result<()> {
         self.native_client_packet(&packet);
         match packet {
+            #[cfg(feature = "horizon-extras")]
+            C::CustomPayload(p) if p.channel == horizon_friends::voice::CHANNEL => {
+                self.voice_received(&p.data)
+            }
             // ClientCommonPacketListenerImpl.handlePing runs on the game
             // thread, after all preceding packets (especially teleports).
             C::Ping(p) => self.send(S::Pong(p)),

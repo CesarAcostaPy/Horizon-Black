@@ -252,3 +252,6 @@ mod tests {
         assert!(set_tcp_keepalive(&server).is_ok());
     }
 }
+
+#[cfg(feature = "voice")]
+pub mod voice;

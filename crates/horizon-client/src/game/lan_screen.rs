@@ -74,7 +74,11 @@ const DIFFICULTIES: [&str; 4] = ["peaceful", "easy", "normal", "hard"];
 const HEADER: f32 = 33.0;
 const FOOTER: f32 = 33.0;
 /// The scrolled content: both grids, each padded by 8 and 8 apart.
-const CONTENT: f32 = 218.0;
+const CONTENT: f32 = if cfg!(feature = "horizon-extras") {
+    242.0
+} else {
+    218.0
+};
 /// The category headings' tops (FocusableTextWidget, padding 4).
 const GENERAL_TOP: f32 = 8.0;
 const MULTIPLAYER_TOP: f32 = 145.0;
@@ -100,6 +104,8 @@ enum Button {
     Lan,
     CommandAccess,
     Force,
+    #[cfg(feature = "horizon-extras")]
+    Voice,
     Apply,
     Cancel,
 }
@@ -205,7 +211,7 @@ impl WorldOptions {
     fn buttons(w: f32, top: f32) -> Vec<(Button, f32, f32, f32)> {
         let x = Self::left(w);
         let right = x + 158.0;
-        vec![
+        let buttons = vec![
             (Button::DefaultMode, x, top + 29.0, 308.0),
             (Button::PersonalMode, x, top + 53.0, 308.0),
             (Button::Cheats, x, top + 77.0, 150.0),
@@ -217,7 +223,14 @@ impl WorldOptions {
             (Button::Lan, x, top + 166.0, 150.0),
             (Button::CommandAccess, x, top + 190.0, 150.0),
             (Button::Force, right, top + 190.0, 150.0),
-        ]
+        ];
+        #[cfg(feature = "horizon-extras")]
+        let buttons = {
+            let mut buttons = buttons;
+            buttons.push((Button::Voice, x, top + 214.0, 308.0));
+            buttons
+        };
+        buttons
     }
     /// The footer's two buttons, centred in its 33 pixels (FrameLayout
     /// truncates the 6.5 pixel offset).
@@ -277,6 +290,8 @@ impl WorldOptions {
                 "options.worldOptions.guest.force_game_mode",
                 on_off(self.force || !self.lan || self.hardcore),
             ),
+            #[cfg(feature = "horizon-extras")]
+            Button::Voice => Text::translate("horizon.voice.menu.title", &[]),
             Button::Apply => Text::translate("menu.multiplayerOptions.applyChanges", &[]),
             Button::Cancel => Text::translate("gui.cancel", &[]),
         }
@@ -394,6 +409,8 @@ impl WorldOptions {
             // updateButton from the player's permission: the Allow Commands
             // switch leaves it (updatePermissionDependentButtons(.., false)).
             Button::GameRules => !self.hardcore && self.initial.cheats,
+            #[cfg(feature = "horizon-extras")]
+            Button::Voice => true,
             Button::Restrictions => true,
             Button::CommandAccess => self.lan && self.cheats,
             Button::Force => self.lan && !(self.guest_commands && self.cheats) && !self.hardcore,
@@ -1232,6 +1249,12 @@ impl Game<'_> {
                 o.port.focused = false;
             }
             Some(Button::CommandAccess) => o.guest_commands = !o.guest_commands,
+            #[cfg(feature = "horizon-extras")]
+            Some(Button::Voice) => {
+                self.world_options = Some(o);
+                self.open_voice_menu(true);
+                return;
+            }
             Some(Button::Force) => o.force = !o.force,
             Some(Button::Cancel) => {
                 self.world_options = Some(o);
@@ -1544,6 +1567,12 @@ impl Game<'_> {
                             o.port.focused = false;
                         }
                         Button::CommandAccess => o.guest_commands = !o.guest_commands,
+                        #[cfg(feature = "horizon-extras")]
+                        Button::Voice => {
+                            self.world_options = Some(o);
+                            self.open_voice_menu(true);
+                            return;
+                        }
                         Button::Force => o.force = !o.force,
                         Button::Cancel => {
                             self.world_options = Some(o);
@@ -1819,7 +1848,14 @@ mod tests {
         assert_eq!(at(Button::Force), (217.0, 223.0, 150.0));
         assert_eq!(at(Button::Apply), (59.0, 213.0, 150.0));
         // 218 pixels of content over 174 between the separators.
-        assert_eq!(options(true, false).scroll_limit(240.0), 44.0);
+        assert_eq!(
+            options(true, false).scroll_limit(240.0),
+            if cfg!(feature = "horizon-extras") {
+                68.0
+            } else {
+                44.0
+            }
+        );
         assert_eq!(options(true, false).scroll_limit(400.0), 0.0);
     }
 

@@ -1431,6 +1431,10 @@ impl Game<'_> {
             return;
         }
         self.ui.chat.add_recent(&message);
+        #[cfg(feature = "horizon-extras")]
+        if self.voice_chat(&message) {
+            return;
+        }
         if let Some(args) =
             horizon_profiler_args(&message, self.remote.as_ref().map(|r| &r.chat_tree))
         {

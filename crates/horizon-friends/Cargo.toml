@@ -7,6 +7,9 @@ license = "MIT"
 description = "Play with friends: invite codes, the relay protocol, the end-to-end encrypted tunnel between a host's integrated server and its guests"
 
 [dependencies]
+nnnoiseless = { version = "=0.5.1", default-features = false, optional = true }
+rusty-opus = { version = "=1.0.2", optional = true }
+cpal = { version = "0.16", optional = true }
 horizon-addresses = { path = "../horizon-addresses" }
 # The game's side (`game`): the platform's hooks, for horizon-official.
 horizon-platform = { path = "../horizon-platform", optional = true }
@@ -24,6 +27,8 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1.0.151"
 
 [features]
+voice = ["dep:rusty-opus", "dep:horizon-platform"]
+audio = ["dep:cpal", "dep:nnnoiseless"]
 # Play with Friends in the game: the resolver of `friend:` addresses on the platform's hooks
 # (`game.rs`), which horizon-official registers. The launcher and the relay don't need it.
 game = ["dep:horizon-platform"]

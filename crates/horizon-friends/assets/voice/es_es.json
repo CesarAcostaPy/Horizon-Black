@@ -1,0 +1,23 @@
+{
+  "horizon.voice.input.mode": "Modo del micrófono",
+  "horizon.voice.input.open": "Micrófono abierto",
+  "horizon.voice.input.ptt": "Pulsar para hablar",
+  "horizon.voice.input.noise": "Reducción de ruido (RNNoise)",
+  "horizon.voice.input.mute": "Silenciar micrófono",
+  "horizon.voice.input.hint.open": "Micrófono abierto: se activa al hablar",
+  "horizon.voice.input.hint.ptt": "Mantén V para hablar (48 bloques)",
+  "horizon.voice.input.hud.off": "Voz desactivada",
+  "horizon.voice.input.hud.muted": "Micrófono silenciado",
+  "horizon.voice.input.hud.waiting": "Esperando al servidor",
+  "horizon.voice.input.hud.error": "Error de micrófono",
+  "horizon.voice.input.hud.ready.open": "Micrófono abierto",
+  "horizon.voice.input.hud.ready.ptt": "Mantén V",
+  "horizon.voice.input.hud.speaking": "Hablando",
+  "horizon.voice.input.enabled.open": "Voz activada en modo micrófono abierto. Esperando autorización del servidor.",
+  "horizon.voice.input.allowed.open": "El servidor permite voz. Tu micrófono se activa automáticamente al hablar.",
+  "horizon.voice.input.device": "Micrófono de entrada",
+  "horizon.voice.input.device.default": "Predeterminado del sistema",
+  "horizon.voice.input.device.refresh": "Actualizar micrófonos",
+  "horizon.voice.input.device.missing": "Micrófono no disponible: reconéctalo o selecciona otro",
+  "horizon.voice.input.device.help": "Pulsa para cambiar de micrófono. Mayús + clic retrocede."
+}
