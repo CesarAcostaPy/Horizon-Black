@@ -1,10 +1,16 @@
-# Hogares y viajes
+# Multijugador
 
 En un servidor de este fork abre **Esc → Multijugador**. El panel consulta al servidor mientras está abierto. Los controles de viaje aparecen cuando el servidor confirma que admite estas funciones. Los mensajes del servidor se muestran en español.
 
+## Voz y jugadores
+
+Activa **Chat de voz** en la pantalla principal. La indicación bajo **Micrófono y sonido** muestra el modo configurado. Si usas **Pulsar para hablar**, mantén V durante la partida. En **Micrófono y sonido** puedes elegir el dispositivo, cambiar el modo y comprobar la autorización del servidor.
+
+En **Jugadores en línea**, elige a otra persona para ajustar su volumen o silenciarla. En **Viajes** puedes elegir a quién pedir teletransporte, responder solicitudes y volver al punto de aparición. Usa **Volver a multijugador** para elegir otra sección.
+
 ## Guardar tu primera casa
 
-1. Sitúate sobre suelo firme con espacio para estar de pie. Pulsa **Guardar aquí**. El primer hogar se llama casa, y los siguientes casa2, casa3 y así sucesivamente.
+1. Sitúate sobre suelo firme con espacio para estar de pie. Abre **Mis hogares** y pulsa **Guardar aquí**. El primer hogar se llama casa, y los siguientes casa2, casa3 y así sucesivamente.
 2. Pulsa el nombre del hogar para recorrer la lista. Usa Mayús + clic para retroceder. Pulsa **Viajar** y permanece en el mismo bloque hasta completar la espera.
 3. Para borrar el hogar seleccionado, pulsa **Eliminar** y confirma antes de cinco segundos. Para darle un nombre personalizado al crearlo, usa el chat.
 
@@ -70,7 +76,7 @@ La protección cubre acciones directas sobre bloques, accesos a contenedores y m
 
 Al morir, el servidor guarda los objetos que normalmente caerían al suelo en una tumba personal. Nadie más puede recogerlos con los comandos de tumbas. El mundo conserva sus bloques y la experiencia sigue las reglas habituales del juego.
 
-1. Tras reaparecer, abre **Esc → Multijugador**. La sección de tumbas muestra dimensión, coordenadas y número de pilas de la tumba más cercana. Si todas están en otras dimensiones, muestra la más reciente.
+1. Tras reaparecer, abre **Esc → Multijugador → Tumba más cercana**. La sección de tumbas muestra dimensión, coordenadas y número de pilas de la tumba más cercana. Si todas están en otras dimensiones, muestra la más reciente.
 2. Usa **Ver todas en el chat** o escribe **/graves** para consultar todos los lugares pendientes.
 3. Vuelve a la misma dimensión y busca las partículas azules que solo tú ves a menos de 24 bloques. A un máximo de cuatro bloques del centro de la tumba, cierra cualquier contenedor y pulsa **Recuperar** o escribe **/recover**.
 4. Cada pila ocupa una ranura vacía del inventario. La armadura y la mano secundaria se recuperan como objetos. Si falta espacio, libera ranuras y repite el proceso. La tumba desaparece cuando queda vacía.

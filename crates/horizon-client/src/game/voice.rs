@@ -228,6 +228,11 @@ impl Game<'_> {
                     self.send_chat(cmd);
                     return;
                 }
+                if let Action::Voice(on) = action {
+                    self.voice_chat(if on { "/hvoice on" } else { "/hvoice off" });
+                    panel::update(players, &self.voice.config);
+                    return;
+                }
                 if action == Action::Settings {
                     self.open_voice_menu(false);
                     return;
@@ -235,6 +240,7 @@ impl Game<'_> {
                 let id = match action {
                     Action::Mute(id, _) | Action::Volume(id, _) => id,
                     Action::Payment(_)
+                    | Action::Voice(_)
                     | Action::Settings
                     | Action::Command(_)
                     | Action::Draft(_) => return,
@@ -256,6 +262,7 @@ impl Game<'_> {
                             config.player_volume.insert(key, v);
                         }
                         Action::Payment(_)
+                        | Action::Voice(_)
                         | Action::Settings
                         | Action::Command(_)
                         | Action::Draft(_) => {}

@@ -3,8 +3,20 @@ use std::sync::Mutex;
 pub const ID: &str = "horizon.multiplayer";
 pub struct Panel;
 pub static PANEL: Panel = Panel;
+#[derive(Default, Copy, Clone, PartialEq)]
+enum Section {
+    #[default]
+    Main,
+    Players,
+    Travel,
+    Homes,
+    Grave,
+}
 #[derive(Default)]
 struct State {
+    section: Section,
+    voice: bool,
+    hint: &'static str,
     players: Vec<(u128, String)>,
     selected: Option<u128>,
     muted: bool,
@@ -24,6 +36,7 @@ struct State {
 #[derive(Debug, PartialEq)]
 pub enum Action {
     Settings,
+    Voice(bool),
     Command(String),
     Payment(String),
     Draft(&'static str),
@@ -31,6 +44,9 @@ pub enum Action {
     Volume(u128, u16),
 }
 static STATE: Mutex<State> = Mutex::new(State {
+    section: Section::Main,
+    voice: false,
+    hint: "horizon.voice.menu.off",
     players: Vec::new(),
     selected: None,
     muted: false,
@@ -91,6 +107,16 @@ pub fn reset() {
 pub fn update(mut players: Vec<(u128, String)>, config: &super::Config) {
     players.sort_unstable_by(|a, b| a.1.cmp(&b.1).then(a.0.cmp(&b.0)));
     let mut s = STATE.lock().unwrap();
+    s.voice = config.enabled;
+    s.hint = if !config.enabled {
+        "horizon.mp.enable_hint"
+    } else if config.mic_muted {
+        "horizon.voice.input.hud.muted"
+    } else if config.open_mic {
+        "horizon.voice.input.hint.open"
+    } else {
+        "horizon.voice.input.hint.ptt"
+    };
     s.players = players;
     if !s.players.iter().any(|p| Some(p.0) == s.selected) {
         s.selected = s.players.first().map(|p| p.0);
@@ -234,6 +260,40 @@ impl State {
             rows.push(Row::Note(m.message.clone()));
         }
     }
+
+    fn navigate(&mut self, row: usize, act: Act) {
+        if self.shop || self.clan || self.land {
+            return self.act(row, act);
+        }
+        let press = matches!(act, Act::Press | Act::PressBack);
+        if row == 0 && press && self.section != Section::Main {
+            self.section = Section::Main;
+            self.confirm = None;
+            return;
+        }
+        let m = self.menu.as_ref();
+        let extra = usize::from(m.is_some_and(|m| m.shop.is_some()));
+        match (self.section, row) {
+            (Section::Main, _) if !press => {}
+            (Section::Main, 0) => self.pending = Some(Action::Voice(!self.voice)),
+            (Section::Main, 1) => self.pending = Some(Action::Settings),
+            (Section::Main, 4) => self.section = Section::Players,
+            (Section::Main, 5) => self.act(5, act),
+            (Section::Main, 6) if extra == 1 => self.act(6, act),
+            (Section::Main, 7) => self.act(1, act),
+            (Section::Main, 8) if m.is_some_and(|m| m.travel) => self.section = Section::Travel,
+            (Section::Main, 9) if m.is_some_and(|m| m.limit > 0) => self.section = Section::Homes,
+            (Section::Main, 10) if m.is_some_and(|m| m.grave.is_some()) => {
+                self.section = Section::Grave
+            }
+            (Section::Players, 2..=4) => self.act(row, act),
+            (Section::Travel, 1) => self.act(2, act),
+            (Section::Travel, 2..=8) => self.act(row + 4 + extra, act),
+            (Section::Homes, 2..=5) => self.act(row + 12 + extra, act),
+            (Section::Grave, 3..=4) => self.act(row + 17 + extra, act),
+            _ => {}
+        }
+    }
     fn act(&mut self, row: usize, act: Act) {
         if self.shop {
             return self.shop_act(row, act);
@@ -371,117 +431,171 @@ impl Page for Panel {
             s.clan_rows(rows, v);
             return;
         }
-        rows.push(Row::button("horizon.voice.menu.title"));
-        if let Some(m) = s.menu.as_ref()
-            && let Some(l) = m.land.as_ref()
+
+        if s.land
+            && let Some(m) = &s.menu
+            && let Some(l) = &m.land
         {
-            if s.land {
-                rows.pop();
-                s.land_rows(rows, m, l);
-                return;
+            s.land_rows(rows, m, l);
+            return;
+        }
+        if s.section != Section::Main {
+            rows.push(Row::button("horizon.land.return"));
+        }
+        let menu = s.menu.as_ref();
+        match s.section {
+            Section::Main => {
+                rows.push(Row::Toggle {
+                    label: "horizon.voice.menu.enabled",
+                    on: s.voice,
+                });
+                rows.push(Row::button("horizon.mp.audio"));
+                rows.push(Row::Heading(s.hint));
+                rows.push(Row::Heading("horizon.mp.social"));
+                rows.push(Row::button("horizon.mp.players").half());
+                rows.push(
+                    Row::button("horizon.clan.title")
+                        .half()
+                        .active(menu.is_some_and(|m| m.clan.is_some())),
+                );
+                rows.push(
+                    Row::button("horizon.shop.title")
+                        .half()
+                        .active(menu.is_some_and(|m| m.shop.is_some())),
+                );
+                rows.push(
+                    Row::button("horizon.land.title")
+                        .half()
+                        .active(menu.is_some_and(|m| m.land.is_some())),
+                );
+                rows.push(
+                    Row::button("horizon.mp.travel")
+                        .half()
+                        .active(menu.is_some_and(|m| m.travel)),
+                );
+                rows.push(
+                    Row::button("horizon.mp.homes")
+                        .half()
+                        .active(menu.is_some_and(|m| m.limit > 0)),
+                );
+                if menu.is_some_and(|m| m.grave.is_some()) {
+                    rows.push(Row::button("horizon.graves.title"));
+                }
+                if menu.is_none() {
+                    rows.push(Row::Heading("horizon.mp.server_hint"));
+                }
+                if let Some(n) = menu.and_then(|m| m.requester.as_ref()) {
+                    rows.push(Row::Note(format!("TPA · {n}")));
+                    rows.push(Row::Heading("horizon.mp.request_hint"));
+                }
             }
-            rows.push(Row::button("horizon.land.title"));
-        } else {
-            rows.push(Row::Heading("horizon.mp.players"));
-        }
-        if let Some((i, (_, name))) = s
-            .players
-            .iter()
-            .enumerate()
-            .find(|(_, p)| Some(p.0) == s.selected)
-        {
-            rows.push(Row::Cycle {
-                label: "horizon.mp.player",
-                value: Label::Value(format!("{} ({}/{})", name, i + 1, s.players.len())),
-            });
-            rows.push(Row::Slider {
-                label: "horizon.mp.volume",
-                value: f32::from(s.volume) / 200.,
-                text: Label::Value(format!("{}%", s.volume)),
-            });
-            rows.push(Row::Toggle {
-                label: "horizon.mp.mute",
-                on: s.muted,
-            });
-            rows.push(Row::Heading("horizon.mp.hint"));
-        } else {
-            rows.push(Row::Heading("horizon.mp.empty"));
-            rows.extend([Row::Space(0), Row::Space(0), Row::Space(0)]);
-        }
-        let Some(m) = &s.menu else { return };
-        if m.clan.is_some() {
-            rows.pop();
-            rows.push(Row::button("horizon.clan.title"));
-        }
-        if m.shop.is_some() {
-            rows.push(Row::button("horizon.shop.title"));
-        }
-        if m.travel {
-            rows.push(Row::button("horizon.mp.tpa").active(s.selected.is_some()));
-            rows.push(Row::Heading("horizon.mp.travel"));
-            rows.push(Row::button("horizon.mp.spawn").half());
-            rows.push(Row::button("horizon.mp.back").half().active(m.back));
-            if let Some(n) = &m.requester {
-                rows.push(Row::Note(format!("TPA · {n}")));
-                rows.push(Row::button("horizon.mp.accept").half());
-                rows.push(Row::button("horizon.mp.deny").half());
-            } else {
-                rows.extend([Row::Space(0), Row::Space(0), Row::Space(0)]);
+            Section::Players => {
+                rows.push(Row::Heading("horizon.mp.players"));
+                if let Some((i, (_, name))) = s
+                    .players
+                    .iter()
+                    .enumerate()
+                    .find(|(_, p)| Some(p.0) == s.selected)
+                {
+                    rows.push(Row::Cycle {
+                        label: "horizon.mp.player",
+                        value: Label::Value(format!("{} ({}/{})", name, i + 1, s.players.len())),
+                    });
+                    rows.push(Row::Slider {
+                        label: "horizon.mp.volume",
+                        value: f32::from(s.volume) / 200.,
+                        text: Label::Value(format!("{}%", s.volume)),
+                    });
+                    rows.push(Row::Toggle {
+                        label: "horizon.mp.mute",
+                        on: s.muted,
+                    });
+                    rows.push(Row::Heading("horizon.mp.hint"));
+                } else {
+                    rows.push(Row::Heading("horizon.mp.empty"));
+                }
             }
-        } else {
-            rows.extend((0..7).map(|_| Row::Space(0)));
-        }
-        if m.limit > 0 {
-            rows.push(Row::Heading("horizon.mp.homes"));
-            let h = m.homes.get(s.index);
-            rows.push(Row::Cycle {
-                label: "horizon.mp.home",
-                value: Label::Value(format!(
-                    "{} ({}/{})",
-                    h.map_or("—", String::as_str),
-                    m.homes.len(),
-                    m.limit
-                )),
-            });
-            rows.push(Row::button("horizon.mp.go").half().active(h.is_some()));
-            rows.push(
-                Row::button(
-                    if s.confirm
-                        .as_ref()
-                        .is_some_and(|(_, t)| t.elapsed().as_secs() < 5)
-                    {
-                        "horizon.mp.confirm"
+            Section::Travel => {
+                let Some(m) = menu else { return };
+                if let Some((_, name)) = s.players.iter().find(|p| Some(p.0) == s.selected) {
+                    rows.push(Row::Cycle {
+                        label: "horizon.mp.player",
+                        value: Label::Value(name.clone()),
+                    });
+                } else {
+                    rows.push(Row::Heading("horizon.mp.empty"));
+                }
+                if m.travel {
+                    rows.push(Row::button("horizon.mp.tpa").active(s.selected.is_some()));
+                    rows.push(Row::Heading("horizon.mp.travel"));
+                    rows.push(Row::button("horizon.mp.spawn").half());
+                    rows.push(Row::button("horizon.mp.back").half().active(m.back));
+                    if let Some(n) = &m.requester {
+                        rows.push(Row::Note(format!("TPA · {n}")));
+                        rows.push(Row::button("horizon.mp.accept").half());
+                        rows.push(Row::button("horizon.mp.deny").half());
                     } else {
-                        "horizon.mp.delete"
-                    },
-                )
-                .half()
-                .active(h.is_some()),
-            );
-            rows.push(Row::button("horizon.mp.save").active(m.homes.len() < m.limit));
-        } else if m.grave.is_some() {
-            rows.extend((0..5).map(|_| Row::Space(0)));
-        }
-        if let Some(g) = &m.grave {
-            let [x, y, z] = g.pos;
-            rows.push(Row::Heading("horizon.graves.title"));
-            rows.push(Row::Note(format!(
-                "{} · {x}, {y}, {z} · ×{}",
-                g.dim.strip_prefix("minecraft:").unwrap_or(&g.dim),
-                g.stacks
-            )));
-            rows.push(Row::button("horizon.graves.recover").half().active(g.near));
-            rows.push(Row::button("horizon.graves.list").half());
-            if !g.near {
-                rows.push(Row::Heading("horizon.graves.hint"));
+                        rows.extend([Row::Space(0), Row::Space(0), Row::Space(0)]);
+                    }
+                }
+            }
+            Section::Homes => {
+                let Some(m) = menu else { return };
+                if m.limit > 0 {
+                    rows.push(Row::Heading("horizon.mp.homes"));
+                    let h = m.homes.get(s.index);
+                    rows.push(Row::Cycle {
+                        label: "horizon.mp.home",
+                        value: Label::Value(format!(
+                            "{} ({}/{})",
+                            h.map_or("—", String::as_str),
+                            m.homes.len(),
+                            m.limit
+                        )),
+                    });
+                    rows.push(Row::button("horizon.mp.go").half().active(h.is_some()));
+                    rows.push(
+                        Row::button(
+                            if s.confirm
+                                .as_ref()
+                                .is_some_and(|(_, t)| t.elapsed().as_secs() < 5)
+                            {
+                                "horizon.mp.confirm"
+                            } else {
+                                "horizon.mp.delete"
+                            },
+                        )
+                        .half()
+                        .active(h.is_some()),
+                    );
+                    rows.push(Row::button("horizon.mp.save").active(m.homes.len() < m.limit));
+                }
+            }
+            Section::Grave => {
+                let Some(m) = menu else { return };
+                if let Some(g) = &m.grave {
+                    let [x, y, z] = g.pos;
+                    rows.push(Row::Heading("horizon.graves.title"));
+                    rows.push(Row::Note(format!(
+                        "{} · {x}, {y}, {z} · ×{}",
+                        g.dim.strip_prefix("minecraft:").unwrap_or(&g.dim),
+                        g.stacks
+                    )));
+                    rows.push(Row::button("horizon.graves.recover").half().active(g.near));
+                    rows.push(Row::button("horizon.graves.list").half());
+                    if !g.near {
+                        rows.push(Row::Heading("horizon.graves.hint"));
+                    }
+                }
             }
         }
+        let Some(m) = menu else { return };
         if !m.message.is_empty() {
             rows.push(Row::Note(m.message.clone()));
         }
     }
     fn act(&self, row: usize, act: Act) {
-        STATE.lock().unwrap().act(row, act);
+        STATE.lock().unwrap().navigate(row, act);
     }
 }
 #[cfg(test)]
@@ -1114,5 +1228,44 @@ mod shop_tests {
         assert!(s.shop);
         s.act(0, Act::Press);
         assert!(!s.shop);
+    }
+}
+
+#[cfg(test)]
+mod navigation_tests {
+    use super::*;
+    #[test]
+    fn switches_voice_and_opens_settings_without_server() {
+        let mut s = State::default();
+        s.navigate(0, Act::Press);
+        assert_eq!(s.pending.take(), Some(Action::Voice(true)));
+        s.navigate(1, Act::Press);
+        assert_eq!(s.pending.take(), Some(Action::Settings));
+        s.navigate(6, Act::Press);
+        assert!(s.pending.is_none());
+    }
+    #[test]
+    fn sections_route_actions_with_or_without_shop() {
+        for enabled in [false, true] {
+            let mut s = State {
+                menu: Some(crate::travel::Menu {
+                    travel: true,
+                    limit: 3,
+                    shop: enabled.then(Default::default),
+                    ..Default::default()
+                }),
+                ..Default::default()
+            };
+            s.navigate(9, Act::Press);
+            s.navigate(5, Act::Press);
+            assert_eq!(
+                s.pending.take(),
+                Some(Action::Command("/sethome casa".into()))
+            );
+            s.navigate(0, Act::Press);
+            s.navigate(8, Act::Press);
+            s.navigate(4, Act::Press);
+            assert_eq!(s.pending.take(), Some(Action::Command("/spawn".into())));
+        }
     }
 }
