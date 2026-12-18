@@ -1390,6 +1390,8 @@ impl Game<'_> {
         #[cfg(feature = "horizon-extras")]
         {
             self.clans = horizon_friends::clans::Book::load(&self.world_root, super::multiplayer::clan_limit())?;
+            self.market = Default::default();
+            self.market.enabled = super::multiplayer::economy_enabled();
             self.travel.grave_limit = super::multiplayer::grave_limit();
             self.claims = horizon_friends::claims::Registry::load(&self.world_root, super::multiplayer::claim_limit())?;
         }
@@ -2639,6 +2641,8 @@ impl Game<'_> {
         let holding = lan::Holding::start();
         #[cfg(feature = "horizon-extras")]
         self.tick_travel(&mut host);
+        #[cfg(feature = "horizon-extras")]
+        self.market.tick(&host);
         self.register_native_commands(&mut host);
         self.resend_native_trees(&mut host);
         // The host's own commands' (and command blocks') players moving

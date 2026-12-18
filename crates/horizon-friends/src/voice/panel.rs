@@ -10,6 +10,8 @@ struct State {
     muted: bool,
     volume: u16,
     menu: Option<crate::travel::Menu>,
+    shop: bool,
+    purchase: Option<(u64, std::time::Instant)>,
     roster: bool,
     clan: bool,
     land: bool,
@@ -23,6 +25,7 @@ struct State {
 pub enum Action {
     Settings,
     Command(String),
+    Payment(String),
     Draft(&'static str),
     Mute(u128, bool),
     Volume(u128, u16),
@@ -33,6 +36,8 @@ static STATE: Mutex<State> = Mutex::new(State {
     muted: false,
     volume: 100,
     menu: None,
+    shop: false,
+    purchase: None,
     roster: false,
     clan: false,
     land: false,
@@ -66,6 +71,12 @@ pub fn receive(data: &[u8]) {
         }
         if m.clan.is_none() {
             s.clan = false;
+        }
+        if m.shop.is_none() {
+            s.shop = false;
+        }
+        if m.shop.as_ref().and_then(|v| v.sale.as_ref()).map(|v| v.id) != s.purchase.map(|v| v.0) {
+            s.purchase = None;
         }
         s.menu = Some(m);
     }
@@ -224,12 +235,22 @@ impl State {
         }
     }
     fn act(&mut self, row: usize, act: Act) {
+        if self.shop {
+            return self.shop_act(row, act);
+        }
         if self.clan {
             return self.clan_act(row, act);
         }
         if self.land {
             return self.land_act(row, act);
         }
+        let commerce = self.menu.as_ref().is_some_and(|m| m.shop.is_some());
+        if commerce && row == 6 && matches!(act, Act::Press | Act::PressBack) {
+            self.shop = true;
+            self.purchase = None;
+            return;
+        }
+        let row = if commerce && row > 6 { row - 1 } else { row };
         if row == 5
             && self.menu.as_ref().is_some_and(|m| m.clan.is_some())
             && matches!(act, Act::Press | Act::PressBack)
@@ -337,6 +358,13 @@ impl Page for Panel {
     }
     fn rows(&self, rows: &mut Vec<Row>) {
         let s = STATE.lock().unwrap();
+        if s.shop
+            && let Some(m) = s.menu.as_ref()
+            && let Some(v) = m.shop.as_ref()
+        {
+            s.shop_rows(rows, m, v);
+            return;
+        }
         if s.clan
             && let Some(v) = s.menu.as_ref().and_then(|m| m.clan.as_ref())
         {
@@ -384,6 +412,9 @@ impl Page for Panel {
         if m.clan.is_some() {
             rows.pop();
             rows.push(Row::button("horizon.clan.title"));
+        }
+        if m.shop.is_some() {
+            rows.push(Row::button("horizon.shop.title"));
         }
         if m.travel {
             rows.push(Row::button("horizon.mp.tpa").active(s.selected.is_some()));
@@ -852,5 +883,236 @@ mod clan_tests {
         assert!(s.roster);
         s.act(2, Act::Press);
         assert_eq!(s.pending.take(), Some(Action::Draft("/clan ally ")));
+    }
+}
+
+impl State {
+    fn shop_rows(&self, rows: &mut Vec<Row>, m: &crate::travel::Menu, v: &crate::travel::Shop) {
+        rows.push(Row::button("horizon.land.return"));
+        rows.push(Row::Heading("horizon.shop.balance"));
+        rows.push(Row::Note(format!("◆ {}", v.balance)));
+        if let Some(d) = &v.deal {
+            rows.push(Row::Note(format!("{} · #{}", d.name, d.revision)));
+            rows.push(Row::Heading("horizon.shop.give"));
+            rows.push(Row::text(d.mine.as_deref().unwrap_or("—")));
+            rows.push(Row::Heading("horizon.shop.receive"));
+            rows.push(Row::text(d.theirs.as_deref().unwrap_or("—")));
+            rows.push(Row::Heading(if d.accepted {
+                "horizon.shop.accepted"
+            } else {
+                "horizon.shop.waiting"
+            }));
+            rows.push(Row::button("horizon.shop.held").half());
+            rows.push(Row::button("horizon.shop.money").half());
+            rows.push(
+                Row::button(if d.confirmed {
+                    "horizon.shop.done"
+                } else {
+                    "horizon.shop.confirm"
+                })
+                .active(!d.confirmed && d.mine.is_some() && d.theirs.is_some())
+                .half(),
+            );
+            rows.push(Row::button("horizon.shop.cancel").half());
+        } else {
+            let player = self.players.iter().find(|p| Some(p.0) == self.selected);
+            rows.push(Row::Cycle {
+                label: "horizon.mp.player",
+                value: Label::Value(player.map_or("—", |p| p.1.as_str()).into()),
+            });
+            rows.push(
+                Row::button("horizon.shop.trade")
+                    .half()
+                    .active(player.is_some() && !v.selling),
+            );
+            rows.push(
+                Row::button("horizon.shop.pay")
+                    .half()
+                    .active(player.is_some() && v.balance > 0),
+            );
+            rows.push(Row::Heading("horizon.shop.market"));
+            rows.push(Row::button(if v.selling {
+                "horizon.shop.remove"
+            } else {
+                "horizon.shop.sell"
+            }));
+            if let Some(s) = &v.sale {
+                rows.push(Row::Note(format!(
+                    "{} / {}   ·   #{}   ·   {}",
+                    s.page, s.total, s.id, s.owner
+                )));
+                rows.push(Row::text(&s.item));
+                rows.push(Row::Heading("horizon.shop.price"));
+                rows.push(Row::Note(format!("◆ {}", s.price)));
+                rows.push(Row::button("horizon.shop.prev").half().active(s.total > 1));
+                rows.push(Row::button("horizon.shop.next").half().active(s.total > 1));
+                let check = self
+                    .purchase
+                    .is_some_and(|(id, t)| id == s.id && t.elapsed().as_secs() < 5);
+                rows.push(
+                    Row::button(if check {
+                        "horizon.shop.verify"
+                    } else {
+                        "horizon.shop.buy"
+                    })
+                    .active(!s.mine && v.balance >= s.price),
+                );
+            } else {
+                rows.push(Row::Heading("horizon.shop.empty"))
+            }
+        }
+        if !m.message.is_empty() {
+            rows.push(Row::text(&m.message));
+        }
+    }
+    fn shop_act(&mut self, row: usize, act: Act) {
+        if !matches!(act, Act::Press | Act::PressBack) {
+            return;
+        }
+        let previous = self.purchase.take();
+        if row == 0 {
+            self.shop = false;
+            return;
+        }
+        let Some(v) = self.menu.as_ref().and_then(|m| m.shop.as_ref()) else {
+            return;
+        };
+        self.pending = if let Some(d) = &v.deal {
+            match row {
+                9 => Some(Action::Command("/offer".into())),
+                10 => Some(Action::Draft("/offer ")),
+                11 if !d.confirmed && d.mine.is_some() && d.theirs.is_some() => {
+                    Some(Action::Command(format!("/confirm {}", d.revision)))
+                }
+                12 => Some(Action::Command("/canceltrade".into())),
+                _ => None,
+            }
+        } else {
+            let user = self
+                .players
+                .iter()
+                .find(|p| Some(p.0) == self.selected && crate::travel::valid_name(&p.1));
+            match row {
+                3 if !self.players.is_empty() => {
+                    let n = self.players.len();
+                    let i = self
+                        .players
+                        .iter()
+                        .position(|p| Some(p.0) == self.selected)
+                        .unwrap_or(0);
+                    self.selected =
+                        Some(self.players[(i + if act == Act::Press { 1 } else { n - 1 }) % n].0);
+                    None
+                }
+                4 if !v.selling => user.map(|p| Action::Command(format!("/trade {}", p.1))),
+                5 if v.balance > 0 => user.map(|p| Action::Payment(p.1.clone())),
+                7 if v.selling => Some(Action::Command("/unsell".into())),
+                7 => Some(Action::Draft("/sell ")),
+                12 => Some(Action::Command("/market prev".into())),
+                13 => Some(Action::Command("/market next".into())),
+                14 => {
+                    let Some(s) = v.sale.as_ref().filter(|s| !s.mine && v.balance >= s.price)
+                    else {
+                        return;
+                    };
+                    if previous.is_some_and(|(id, t)| id == s.id && t.elapsed().as_secs() < 5) {
+                        Some(Action::Command(format!("/buy {}", s.id)))
+                    } else {
+                        self.purchase = Some((s.id, std::time::Instant::now()));
+                        None
+                    }
+                }
+                _ => None,
+            }
+        };
+    }
+}
+
+#[cfg(test)]
+mod shop_tests {
+    use super::*;
+    use crate::travel::{Listing, Menu, Shop, TradeView};
+    fn shop() -> State {
+        State {
+            shop: true,
+            menu: Some(Menu {
+                shop: Some(Shop {
+                    balance: 20,
+                    sale: Some(Listing {
+                        id: 7,
+                        price: 15,
+                        ..Default::default()
+                    }),
+                    ..Default::default()
+                }),
+                ..Default::default()
+            }),
+            ..Default::default()
+        }
+    }
+    #[test]
+    fn buying_requires_two_clicks_on_the_same_listing() {
+        let mut s = shop();
+        s.act(14, Act::Press);
+        assert!(s.pending.is_none());
+        s.menu
+            .as_mut()
+            .unwrap()
+            .shop
+            .as_mut()
+            .unwrap()
+            .sale
+            .as_mut()
+            .unwrap()
+            .id = 8;
+        s.act(14, Act::Press);
+        assert!(s.pending.is_none());
+        s.act(14, Act::Press);
+        assert_eq!(s.pending.take(), Some(Action::Command("/buy 8".into())));
+        s.menu.as_mut().unwrap().shop.as_mut().unwrap().balance = 0;
+        s.act(14, Act::Press);
+        s.act(14, Act::Press);
+        assert!(s.pending.is_none());
+    }
+    #[test]
+    fn trade_needs_both_offers_and_uses_the_visible_revision() {
+        let mut s = shop();
+        s.menu.as_mut().unwrap().shop.as_mut().unwrap().deal = Some(TradeView {
+            revision: 14,
+            mine: Some("stone".into()),
+            ..Default::default()
+        });
+        s.act(11, Act::Press);
+        assert!(s.pending.is_none());
+        s.menu
+            .as_mut()
+            .unwrap()
+            .shop
+            .as_mut()
+            .unwrap()
+            .deal
+            .as_mut()
+            .unwrap()
+            .theirs = Some("coal".into());
+        s.act(11, Act::Press);
+        assert_eq!(
+            s.pending.take(),
+            Some(Action::Command("/confirm 14".into()))
+        );
+    }
+    #[test]
+    fn extra_button_preserves_home_and_grave_actions() {
+        let mut s = shop();
+        s.shop = false;
+        s.menu.as_mut().unwrap().limit = 3;
+        s.act(18, Act::Press);
+        assert_eq!(
+            s.pending.take(),
+            Some(Action::Command("/sethome casa".into()))
+        );
+        s.act(6, Act::Press);
+        assert!(s.shop);
+        s.act(0, Act::Press);
+        assert!(!s.shop);
     }
 }

@@ -171,6 +171,8 @@ mod multiplayer;
 #[cfg(feature = "horizon-extras")]
 mod graves;
 #[cfg(feature = "horizon-extras")]
+mod commerce;
+#[cfg(feature = "horizon-extras")]
 mod clans;
 #[cfg(feature = "horizon-extras")]
 mod claims;
@@ -2425,6 +2427,8 @@ struct Game<'a> {
     audio: Audio,
     #[cfg(feature = "horizon-extras")]
     voice: voice::Voice,
+    #[cfg(feature = "horizon-extras")]
+    market: commerce::Market,
     #[cfg(feature = "horizon-extras")]
     clans: horizon_friends::clans::Book,
     #[cfg(feature = "horizon-extras")]
@@ -11555,6 +11559,8 @@ impl<'a> Game<'a> {
             audio,
             #[cfg(feature = "horizon-extras")]
             voice: Default::default(),
+            #[cfg(feature = "horizon-extras")]
+            market: Default::default(),
             #[cfg(feature = "horizon-extras")]
             clans: Default::default(),
             #[cfg(feature = "horizon-extras")]

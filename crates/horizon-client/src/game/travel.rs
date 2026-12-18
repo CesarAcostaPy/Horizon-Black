@@ -76,6 +76,7 @@ impl Game<'_> {
         }
         let (limit, enabled, _, _) = super::multiplayer::travel_policy();
         let mut m = Menu {
+            shop: self.market.view(host, g),
             limit,
             travel: enabled,
             back: self.travel.back.contains_key(&u),

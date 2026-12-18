@@ -37,7 +37,56 @@ pub struct Grave {
     pub near: bool,
 }
 #[derive(Default, Clone, Serialize, Deserialize)]
+pub struct Listing {
+    pub id: u64,
+    pub owner: String,
+    pub mine: bool,
+    pub price: u32,
+    pub item: String,
+    pub page: usize,
+    pub total: usize,
+}
+#[derive(Default, Clone, Serialize, Deserialize)]
+pub struct TradeView {
+    pub revision: u64,
+    pub name: String,
+    pub mine: Option<String>,
+    pub theirs: Option<String>,
+    pub confirmed: bool,
+    pub accepted: bool,
+}
+#[derive(Default, Clone, Serialize, Deserialize)]
+pub struct Shop {
+    pub balance: u32,
+    pub selling: bool,
+    pub sale: Option<Listing>,
+    pub deal: Option<TradeView>,
+}
+impl Shop {
+    fn valid(&self) -> bool {
+        let safe =
+            |s: &String| s.chars().count() <= 120 && !s.chars().any(|c| c.is_control() || c == '§');
+        self.balance <= 2304
+            && self.sale.as_ref().is_none_or(|v| {
+                valid_name(&v.owner)
+                    && safe(&v.item)
+                    && v.id > 0
+                    && (1..=2304).contains(&v.price)
+                    && v.page > 0
+                    && v.page <= v.total
+            })
+            && self.deal.as_ref().is_none_or(|d| {
+                valid_name(&d.name)
+                    && d.revision > 0
+                    && d.mine.as_ref().is_none_or(safe)
+                    && d.theirs.as_ref().is_none_or(safe)
+            })
+    }
+}
+#[derive(Default, Clone, Serialize, Deserialize)]
 pub struct Menu {
+    #[serde(default)]
+    pub shop: Option<Shop>,
     #[serde(default)]
     pub clan: Option<crate::clans::View>,
     #[serde(default)]
@@ -57,6 +106,9 @@ impl Menu {
             return None;
         }
         let m: Self = serde_json::from_slice(data).ok()?;
+        if m.shop.as_ref().is_some_and(|s| !s.valid()) {
+            return None;
+        }
         if m.clan.as_ref().is_some_and(|v| !v.valid()) {
             return None;
         }

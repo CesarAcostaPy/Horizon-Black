@@ -115,3 +115,20 @@ En multiplayer.toml, [clans] admite enabled y max_members. El valor inicial es 2
 ### Prueba en partida
 
 Con tres perfiles, crea un clan con dos jugadores y deja al tercero cerca del emisor. Comprueba que solo el compañero recibe /cc y la voz del clan, incluso al cambiar de dimensión. Comparte un terreno, expulsa al compañero y comprueba que pierde el acceso de clan. Reinicia el mundo y revisa la lista de miembros, el estandarte y la propiedad del terreno.
+
+## Comercio y mercado
+
+Abre Esc → Multijugador → Comercio y mercado. En multiplayer.toml, la sección [economy] admite enabled. El comercio está activo por defecto. Para desactivarlo, establece enabled = false y reinicia el servidor.
+
+Ambos jugadores deben estar vivos y conectados en supervivencia o aventura, sin contenedores abiertos ni objetos en el cursor. La moneda son las esmeraldas normales del inventario. Los pagos y precios admiten entre 1 y 2304 esmeraldas.
+
+- /balance muestra el saldo disponible. /pay Alex 5 transfiere cinco esmeraldas de inmediato.
+- /sell 12 anuncia toda la pila de la mano principal por doce esmeraldas en total. /unsell retira el anuncio. Cada vendedor puede publicar una pila a la vez y debe retirarla antes de iniciar un intercambio directo.
+- /market muestra los anuncios. Usa /market next y /market prev para cambiar de página. /buy 1 compra el anuncio número 1 de inmediato. En el menú, pulsa dos veces el mismo anuncio en cinco segundos para comprar.
+- /trade Alex inicia un intercambio de dos minutos. Usa /offer para ofrecer la pila de la mano o /offer 5 para ofrecer cinco esmeraldas. Consulta ambas ofertas con /trade. Cada jugador debe escribir /confirm N con el número de revisión actual. Cualquier cambio anula ambas confirmaciones. /canceltrade cancela la operación.
+
+El objeto anunciado sigue en su ranura. Moverlo, cambiar la pila, morir o desconectarse retira el anuncio. Los anuncios se pierden al reiniciar. El servidor comprueba que ambas entregas quepan antes de aplicar la operación. Los inventarios dependen del guardado habitual del mundo.
+
+### Prueba en partida
+
+Con dos jugadores, cambia una oferta después de la primera confirmación y comprueba que la revisión anterior ya no sirve. Intenta comprar con el inventario lleno y verifica que ambos conservan sus objetos y esmeraldas si la entrega no cabe. Libera una ranura, completa la compra y comprueba que el anuncio desaparece y el precio se cobra una sola vez.

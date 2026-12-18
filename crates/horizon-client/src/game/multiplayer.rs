@@ -1,6 +1,7 @@
 #[derive(Default, serde::Deserialize)]
 #[serde(default, deny_unknown_fields)]
 struct Modules {
+    economy: EconomyPolicy,
     clans: ClanPolicy,
     graves: GravePolicy,
     claims: ClaimPolicy,
@@ -131,5 +132,18 @@ pub(super) fn clan_limit() -> usize {
         policy.max_members.unwrap_or(20).clamp(2, 64)
     } else {
         0
+    }
+}
+
+#[derive(Default, serde::Deserialize)]
+#[serde(default, deny_unknown_fields)]
+struct EconomyPolicy {
+    enabled: Option<bool>,
+}
+pub(super) fn economy_enabled() -> bool {
+    let path = horizon_client::logging::player_dir().join("multiplayer.toml");
+    match std::fs::read_to_string(path) {
+        Ok(s) => toml::from_str::<Modules>(&s).is_ok_and(|m| m.economy.enabled.unwrap_or(true)),
+        Err(e) => e.kind() == std::io::ErrorKind::NotFound,
     }
 }

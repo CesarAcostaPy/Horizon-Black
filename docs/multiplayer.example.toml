@@ -28,3 +28,6 @@ max_graves = 8
 enabled = true
 # De 2 a 64 jugadores, incluido el líder.
 max_members = 20
+
+[economy]
+enabled = true

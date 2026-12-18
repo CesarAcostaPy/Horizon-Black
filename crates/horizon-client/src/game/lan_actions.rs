@@ -316,7 +316,7 @@ pub(super) fn guest_within_entity_range(
 }
 /// The windows a guest has open besides their inventory: the block or mod
 /// container, the crafting table, a station, a lectern, a merchant, a mount.
-fn guest_open_windows(host: &LanHost, conn: u32) -> Vec<i32> {
+pub(super) fn guest_open_windows(host: &LanHost, conn: u32) -> Vec<i32> {
     let mut windows: Vec<i32> = host
         .hub
         .guest(conn)
@@ -3430,6 +3430,8 @@ impl Game<'_> {
         if canceled {
             return;
         }
+        #[cfg(feature = "horizon-extras")]
+        if self.commerce_command(host, conn, command) { return; }
         #[cfg(feature = "horizon-extras")]
         if self.clan_command(host, conn, command) { return; }
         #[cfg(feature = "horizon-extras")]

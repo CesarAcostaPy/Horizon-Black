@@ -214,6 +214,11 @@ impl Game<'_> {
                 .map(|r| r.social_players())
                 .unwrap_or_default();
             if let Some(action) = panel::take() {
+                if let Action::Payment(ref name) = action {
+                    self.pause = false;
+                    self.open_chat(&format!("/pay {name} "), false);
+                    return;
+                }
                 if let Action::Draft(prefix) = action {
                     self.pause = false;
                     self.open_chat(prefix, false);
@@ -229,7 +234,10 @@ impl Game<'_> {
                 }
                 let id = match action {
                     Action::Mute(id, _) | Action::Volume(id, _) => id,
-                    Action::Settings | Action::Command(_) | Action::Draft(_) => return,
+                    Action::Payment(_)
+                    | Action::Settings
+                    | Action::Command(_)
+                    | Action::Draft(_) => return,
                 };
                 if players.iter().any(|p| p.0 == id) {
                     let key = format!("{id:032x}");
@@ -247,7 +255,10 @@ impl Game<'_> {
                         Action::Volume(_, v) => {
                             config.player_volume.insert(key, v);
                         }
-                        Action::Settings | Action::Command(_) | Action::Draft(_) => {}
+                        Action::Payment(_)
+                        | Action::Settings
+                        | Action::Command(_)
+                        | Action::Draft(_) => {}
                     }
                     self.audio.stop_live_audio("horizon.native.voice", Some(id));
                     self.voice.speakers.remove(&id);
