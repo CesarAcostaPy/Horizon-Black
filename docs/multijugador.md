@@ -132,3 +132,24 @@ El objeto anunciado sigue en su ranura. Moverlo, cambiar la pila, morir o descon
 ### Prueba en partida
 
 Con dos jugadores, cambia una oferta después de la primera confirmación y comprueba que la revisión anterior ya no sirve. Intenta comprar con el inventario lleno y verifica que ambos conservan sus objetos y esmeraldas si la entrega no cabe. Libera una ranura, completa la compra y comprueba que el anuncio desaparece y el precio se cobra una sola vez.
+
+## Descanso multijugador
+
+En multiplayer.toml, configura percentage de 1 a 100 en [sleep] y reinicia el servidor. Si omites el ajuste se conserva players_sleeping_percentage del mundo. El ejemplo usa 50 %. Con tres jugadores activos y un espectador hacen falta dos personas durmiendo. Siempre se redondea hacia arriba y hace falta al menos una persona. La barra de acción indica el progreso al cambiar la cantidad de jugadores o durmientes. El salto requiere 100 ticks de sueño.
+
+## Permisos y administración
+
+Los jugadores conectados pueden escribir /mp status para ver su nivel, los mínimos de cada grupo de comandos y el porcentaje de descanso. El servidor usa el nivel de operador existente. La sección [permissions] fija el nivel mínimo de 0 a 4 para ejecutar comandos de hogares, viajes, terrenos, tumbas, clanes y comercio. El nivel 0 permite el uso general. Estos ajustes se leen al iniciar el servidor. También se comprueban al ejecutar comandos desde el menú, aunque los botones pueden seguir visibles. Los permisos de uso de terrenos y los rangos internos de clan siguen siendo independientes.
+
+Los siguientes comandos de chat requieren nivel 3 o 4.
+
+| Comando | Efecto |
+|---|---|
+| /mp inspect Alex | Consulta el nivel de un jugador conectado. |
+| /mp kick Alex | Desconecta a un jugador de nivel inferior. Puede volver a entrar. |
+| /mp sleep 50 | Establece el porcentaje para esta sesión. |
+| /mp sleep reset | Usa la regla del mundo hasta reiniciar. |
+
+### Prueba en partida
+
+Prueba con tres jugadores activos y un espectador al 50 %. Comprueba que una cama no basta y que dos permiten pasar la noche. Cambia el porcentaje a 100 y repite. Configura economy = 2, reinicia y verifica que un jugador de nivel 0 no puede usar /pay mientras uno de nivel 2 sí puede. Comprueba que un operador de nivel 3 no puede expulsar a otro del mismo nivel.

@@ -357,6 +357,9 @@ impl Game<'_> {
         {
             return false;
         }
+        if !super::admin::permit(host, c, self.policy.permissions.economy) {
+            return true;
+        }
         let Some(me) = host.hub.guest(c).map(who) else {
             return true;
         };

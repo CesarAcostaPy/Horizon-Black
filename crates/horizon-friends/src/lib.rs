@@ -262,3 +262,4 @@ pub mod travel;
 pub mod claims;
 #[cfg(feature = "voice")]
 pub mod clans;
+pub mod governance;

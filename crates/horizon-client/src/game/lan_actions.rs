@@ -3431,6 +3431,8 @@ impl Game<'_> {
             return;
         }
         #[cfg(feature = "horizon-extras")]
+        if self.admin_command(host, conn, command) { return; }
+        #[cfg(feature = "horizon-extras")]
         if self.commerce_command(host, conn, command) { return; }
         #[cfg(feature = "horizon-extras")]
         if self.clan_command(host, conn, command) { return; }
@@ -4693,10 +4695,24 @@ impl Game<'_> {
         (active, sleeping, deep)
     }
 
+    pub(super) fn sleep_percentage(&self) -> i32 {
+        let rule = self.ui.rules.int("players_sleeping_percentage");
+        #[cfg(feature = "horizon-extras")]
+        if self.lan.is_some() || self.lan_acting_uuid.is_some() || self.options.dedicated.is_some() {
+            return self.policy.percentage(rule);
+        }
+        rule
+    }
+
     /// `SleepStatus.sleepersNeeded`.
     fn sleepers_needed(&self, active: i64) -> i64 {
-        let percent = i64::from(self.ui.rules.int("players_sleeping_percentage").max(0));
+        #[cfg(feature = "horizon-extras")]
+        return horizon_friends::governance::needed(active, self.sleep_percentage());
+        #[cfg(not(feature = "horizon-extras"))]
+        {
+        let percent = i64::from(self.sleep_percentage().max(0));
         ((active * percent + 99) / 100).max(1)
+        }
     }
 
     /// `SleepStatus.areEnoughSleeping` and `areEnoughDeepSleeping` over the
@@ -4724,7 +4740,7 @@ impl Game<'_> {
             return;
         }
         // ServerLevel.canSleepThroughNights.
-        if self.ui.rules.int("players_sleeping_percentage") > 100 {
+        if self.sleep_percentage() > 100 {
             return;
         }
         let needed = self.sleepers_needed(active);

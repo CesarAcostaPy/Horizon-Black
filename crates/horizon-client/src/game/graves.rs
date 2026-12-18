@@ -64,6 +64,9 @@ impl Game<'_> {
         if !matches!(cmd, "graves" | "grave" | "recover") {
             return false;
         }
+        if !super::admin::permit(host, c, self.policy.permissions.graves) {
+            return true;
+        }
         let Some(i) = host.hub.guests.iter().position(|g| g.conn == c) else {
             return true;
         };

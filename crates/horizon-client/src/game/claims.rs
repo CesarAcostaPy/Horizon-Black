@@ -155,6 +155,9 @@ impl Game<'_> {
         {
             return false;
         }
+        if !super::admin::permit(host, c, self.policy.permissions.claims) {
+            return true;
+        }
         let Some(g) = host.hub.guest(c) else {
             return true;
         };

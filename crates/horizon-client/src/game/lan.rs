@@ -1390,6 +1390,7 @@ impl Game<'_> {
         #[cfg(feature = "horizon-extras")]
         {
             self.clans = horizon_friends::clans::Book::load(&self.world_root, super::multiplayer::clan_limit())?;
+            self.policy = super::multiplayer::policy();
             self.market = Default::default();
             self.market.enabled = super::multiplayer::economy_enabled();
             self.travel.grave_limit = super::multiplayer::grave_limit();

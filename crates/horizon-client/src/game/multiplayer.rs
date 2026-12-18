@@ -1,6 +1,8 @@
 #[derive(Default, serde::Deserialize)]
 #[serde(default, deny_unknown_fields)]
 struct Modules {
+    permissions: horizon_friends::governance::Permissions,
+    sleep: horizon_friends::governance::Sleep,
     economy: EconomyPolicy,
     clans: ClanPolicy,
     graves: GravePolicy,
@@ -145,5 +147,18 @@ pub(super) fn economy_enabled() -> bool {
     match std::fs::read_to_string(path) {
         Ok(s) => toml::from_str::<Modules>(&s).is_ok_and(|m| m.economy.enabled.unwrap_or(true)),
         Err(e) => e.kind() == std::io::ErrorKind::NotFound,
+    }
+}
+
+pub(super) fn policy() -> horizon_friends::governance::Policy {
+    use horizon_friends::governance::Policy;
+    let path = horizon_client::logging::player_dir().join("multiplayer.toml");
+    match std::fs::read_to_string(path) {
+        Ok(raw) => match toml::from_str::<Modules>(&raw) {
+            Ok(m) => Policy { permissions: m.permissions, sleep: m.sleep },
+            Err(_) => Policy::closed(),
+        },
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Policy::default(),
+        Err(_) => Policy::closed(),
     }
 }

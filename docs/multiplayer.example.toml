@@ -31,3 +31,16 @@ max_members = 20
 
 [economy]
 enabled = true
+
+[sleep]
+# Del 1 al 100. Omite percentage para seguir la regla del mundo.
+percentage = 50
+
+[permissions]
+# Nivel mínimo de operador para ejecutar comandos de cada grupo (0 a 4).
+homes = 0
+teleport = 0
+claims = 0
+graves = 0
+clans = 0
+economy = 0

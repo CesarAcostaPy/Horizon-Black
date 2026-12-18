@@ -151,6 +151,9 @@ impl Game<'_> {
         if !home && !matches!(cmd, "tpa" | "tpaccept" | "tpdeny" | "back" | "spawn") {
             return false;
         }
+        if !super::admin::permit(host, c, if home { self.policy.permissions.homes } else { self.policy.permissions.teleport }) {
+            return true;
+        }
         let (limit, enabled, delay, cooldown) = super::multiplayer::travel_policy();
         if (home && limit == 0) || (!home && !enabled) {
             return false;

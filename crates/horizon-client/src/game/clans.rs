@@ -9,6 +9,9 @@ impl Game<'_> {
         if !matches!(cmd, "clan" | "cc") {
             return false;
         }
+        if !super::admin::permit(host, c, self.policy.permissions.clans) {
+            return true;
+        }
         if self.clans.limit == 0 {
             tell(host, c, "Clanes desactivados.");
             return true;

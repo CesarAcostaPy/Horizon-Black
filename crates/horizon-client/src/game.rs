@@ -169,6 +169,8 @@ mod setblock_order_tests;
 #[cfg(feature = "horizon-extras")]
 mod multiplayer;
 #[cfg(feature = "horizon-extras")]
+mod admin;
+#[cfg(feature = "horizon-extras")]
 mod graves;
 #[cfg(feature = "horizon-extras")]
 mod commerce;
@@ -2427,6 +2429,8 @@ struct Game<'a> {
     audio: Audio,
     #[cfg(feature = "horizon-extras")]
     voice: voice::Voice,
+    #[cfg(feature = "horizon-extras")]
+    policy: horizon_friends::governance::Policy,
     #[cfg(feature = "horizon-extras")]
     market: commerce::Market,
     #[cfg(feature = "horizon-extras")]
@@ -8606,7 +8610,7 @@ impl Game<'_> {
             return;
         }
         // ServerPlayer.startSleepInBed: a percentage above 100 cannot skip the night.
-        if self.ui.rules.int("players_sleeping_percentage") > 100 {
+        if self.sleep_percentage() > 100 {
             self.tell_sleeper(
                 "sleep.not_possible",
                 "No amount of rest can pass this night",
@@ -11559,6 +11563,8 @@ impl<'a> Game<'a> {
             audio,
             #[cfg(feature = "horizon-extras")]
             voice: Default::default(),
+            #[cfg(feature = "horizon-extras")]
+            policy: Default::default(),
             #[cfg(feature = "horizon-extras")]
             market: Default::default(),
             #[cfg(feature = "horizon-extras")]
