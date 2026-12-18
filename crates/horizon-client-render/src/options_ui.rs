@@ -28,6 +28,7 @@ mod values;
 pub(crate) use values::{chat_delay_label, chat_px, generic, on_off, percent};
 
 mod shell_pages;
+mod multiplayer;
 
 #[path = "options_ui_wheel.rs"]
 mod wheel;
@@ -2761,6 +2762,9 @@ impl OptionsUi {
     fn layout(&mut self, s: &Settings, w: f32, h: f32) -> (Vec<Widget>, f32, f32, f32) {
         let mut out = Vec::new();
         let mut rows = ListRows::default();
+        if let Some(hub) = multiplayer::Hub::read(self.page(), w, h) {
+            return (hub.widgets, 0.0, 0.0, 0.0);
+        }
         let page = self.page();
         let cx = (w / 2.0).floor();
         if matches!(
@@ -3399,6 +3403,12 @@ impl OptionsUi {
             && let Some(c) = &self.calibration
         {
             c.draw(batch, atlas, cursor);
+            return;
+        }
+        if let Some(hub) = multiplayer::Hub::read(page, w, h) {
+            self.size = (w, h);
+            ui::menu_background(batch, atlas, 0.0, 0.0, w, h, self.in_world);
+            hub.paint(self, batch, atlas, cursor);
             return;
         }
         let waiting = self.waiting();

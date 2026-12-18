@@ -2,9 +2,11 @@
 
 En un servidor de este fork abre **Esc → Multijugador**. El panel consulta al servidor mientras está abierto. Los controles de viaje aparecen cuando el servidor confirma que admite estas funciones. Los mensajes del servidor se muestran en español.
 
+La portada muestra seis tarjetas con iconos. Las tarjetas atenuadas indican funciones no disponibles. Si la pantalla es muy pequeña se usa la lista compacta.
+
 ## Voz y jugadores
 
-Activa **Chat de voz** en la pantalla principal. La indicación bajo **Micrófono y sonido** muestra el modo configurado. Si usas **Pulsar para hablar**, mantén V durante la partida. En **Micrófono y sonido** puedes elegir el dispositivo, cambiar el modo y comprobar la autorización del servidor.
+Activa **Chat de voz** en la pantalla principal. La indicación bajo **Ajustes de audio** muestra el modo configurado. Si usas **Pulsar para hablar**, mantén V durante la partida. En **Ajustes de audio** puedes elegir el dispositivo, cambiar el modo y comprobar la autorización del servidor.
 
 En **Jugadores en línea**, elige a otra persona para ajustar su volumen o silenciarla. En **Viajes** puedes elegir a quién pedir teletransporte, responder solicitudes y volver al punto de aparición. Usa **Volver a multijugador** para elegir otra sección.
 
