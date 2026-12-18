@@ -1,0 +1,335 @@
+use super::{Game, lan::LanHost, lan_pvp::Victim, travel::tell};
+use horizon_client::items::ItemStack;
+use horizon_friends::claims::{Rect, Registry};
+use horizon_world::nbt::Tag;
+use std::collections::HashMap;
+const MARK: &str = "horizon_plot";
+type Result<T> = std::result::Result<T, &'static str>;
+#[derive(Default)]
+pub(super) struct Visits {
+    corners: HashMap<u128, (String, [i32; 3])>,
+    seen: HashMap<(u32, u128), bool>,
+    last: Option<std::time::Instant>,
+}
+fn coords(p: [f64; 3]) -> [i32; 3] {
+    p.map(|v| v.floor() as i32)
+}
+fn bounds(r: Rect) -> String {
+    format!("X {} a {} · Z {} a {}", r.x, r.end_x, r.z, r.end_z)
+}
+fn ticket(s: &ItemStack) -> Option<i32> {
+    if &*s.item != "minecraft:grass_block" {
+        return None;
+    }
+    match s.custom_data()?.get(&MARK.into())? {
+        Tag::Int(v) => Some(*v),
+        _ => None,
+    }
+}
+impl Game<'_> {
+    fn store_island(&mut self, next: Registry) -> Result<()> {
+        next.save(&self.world_root)
+            .map_err(|_| "No se pudo guardar la protección.")?;
+        self.claims = next;
+        Ok(())
+    }
+    fn give_plot(&mut self, host: &mut LanHost, i: usize, n: i32, starter: bool) -> Result<()> {
+        let g = &host.hub.guests[i];
+        if !g.placed
+            || !g.loaded
+            || g.dead
+            || g.spectator()
+            || g.carried.is_some()
+            || !super::lan_actions::guest_open_windows(host, g.conn).is_empty()
+        {
+            return Err("El jugador debe estar vivo y sin contenedores abiertos.");
+        }
+        let slot = g
+            .inventory
+            .iter()
+            .take(36)
+            .position(Option::is_none)
+            .ok_or("Hace falta una ranura libre.")?;
+        let mut next = self.claims.clone();
+        let serial = next.issue(g.uuid, n, starter)?;
+        let mut stack = ItemStack::new("minecraft:grass_block", 1);
+        let title = format!("Parcela {n} × {n} · {}", g.name);
+        stack.data_mut().set_other(
+            "minecraft:custom_name",
+            Some(Tag::String(title.as_str().into())),
+        );
+        stack.data_mut().set_other(
+            "minecraft:custom_data",
+            Some(Tag::compound([(MARK, Tag::Int(serial))])),
+        );
+        self.store_island(next)?;
+        let c = g.conn;
+        host.hub.guests[i].inventory[slot] = Some(stack);
+        host.hub.send_inventory(i);
+        tell(
+            host,
+            c,
+            &format!(
+                "Recibiste {title}. Coloca el césped sobre el suelo en el centro de tu terreno."
+            ),
+        );
+        Ok(())
+    }
+    pub(super) fn island_tick(&mut self, host: &mut LanHost) {
+        if self.claims.zone().is_none()
+            || self
+                .visits
+                .last
+                .is_some_and(|t| t.elapsed().as_millis() < 250)
+        {
+            return;
+        }
+        self.visits.last = Some(std::time::Instant::now());
+        self.visits
+            .seen
+            .retain(|&(c, id), _| host.hub.guest(c).is_some_and(|g| g.uuid == id));
+        for i in 0..host.hub.guests.len() {
+            let g = &host.hub.guests[i];
+            if !g.placed || !g.loaded || g.dead {
+                continue;
+            }
+            let safe = self.claims.inside(&g.dimension, coords(g.position));
+            let prev = self.visits.seen.insert((g.conn, g.uuid), safe);
+            if prev != Some(safe) && (safe || prev.is_some()) {
+                tell(
+                    host,
+                    g.conn,
+                    if safe {
+                        "Entraste en la zona segura. PvP desactivado."
+                    } else if self.ui.rules.bool("pvp") {
+                        "Saliste de la zona segura. PvP permitido."
+                    } else {
+                        "Saliste de la zona segura."
+                    },
+                );
+            }
+            if safe
+                && !self.claims.received(g.uuid)
+                && g.permission >= self.policy.permissions.claims
+                && g.inventory.iter().take(36).any(Option::is_none)
+            {
+                let _ = self.give_plot(host, i, self.claims.size(), true);
+            }
+        }
+    }
+    pub(super) fn island_command(&mut self, host: &mut LanHost, c: u32, line: &str) -> bool {
+        let mut words = line.trim_start_matches('/').split_whitespace();
+        if words.next() != Some("isla") {
+            return false;
+        }
+        let args = words.collect::<Vec<_>>();
+        let reply = (|| -> Result<String> {
+            let g = host.hub.guest(c).ok_or("Jugador desconectado.")?;
+            if self.claims.limit == 0 {
+                return Err("Activa claims en multiplayer.toml.");
+            }
+            if !g.placed || !g.loaded {
+                return Err("Espera a entrar al mundo.");
+            }
+            let dim = g.dimension.to_string();
+            let pos = coords(g.position);
+            let id = g.uuid;
+            if args.is_empty() || args == ["info"] {
+                return Ok(self.claims.zone().map_or_else(
+                    || "Zona segura sin definir.".into(),
+                    |(d, r)| {
+                        format!(
+                            "Zona segura · {d} · {} · lado inicial {} · {}",
+                            bounds(r),
+                            self.claims.size(),
+                            if self.claims.inside(&dim, pos) {
+                                "Dentro"
+                            } else {
+                                "Fuera"
+                            }
+                        )
+                    },
+                ));
+            }
+            if g.permission < 3 {
+                return Err("Necesitas nivel de operador 3.");
+            }
+            let mut next = self.claims.clone();
+            let msg = match args.as_slice() {
+                ["inicio"] => {
+                    self.visits.corners.insert(id, (dim, pos));
+                    return Ok(
+                        "Primera esquina marcada. Ve a la esquina opuesta y usa /isla fin.".into(),
+                    );
+                }
+                ["fin"] => {
+                    let (d, a) = self
+                        .visits
+                        .corners
+                        .get(&id)
+                        .ok_or("Marca la primera esquina con /isla inicio.")?;
+                    if &dim != d {
+                        return Err("Ambas esquinas deben estar en la misma dimensión.");
+                    }
+                    let r = Rect::between(*a, pos);
+                    if r.x == r.end_x || r.z == r.end_z {
+                        return Err("Marca dos esquinas opuestas con distinta X y Z.");
+                    }
+                    next.set_zone(&dim, r)?;
+                    format!("Zona segura guardada · {}", bounds(r))
+                }
+                ["tamano", n] => {
+                    let side = n.parse().map_err(|_| "Usa /isla tamano 30")?;
+                    next.set_size(side)?;
+                    format!("Próximas parcelas iniciales de {side} × {side}.")
+                }
+                ["bloque", name, rest @ ..] if rest.len() <= 1 => {
+                    let n = match rest.first() {
+                        Some(s) => s.parse().map_err(|_| "Usa /isla bloque Alex 60")?,
+                        None => next.size(),
+                    };
+                    let i = host
+                        .hub
+                        .guests
+                        .iter()
+                        .position(|p| p.name.eq_ignore_ascii_case(name))
+                        .ok_or("Jugador no conectado.")?;
+                    self.give_plot(host, i, n, false)?;
+                    return Ok(format!("Bloque de {n} × {n} entregado a {name}."));
+                }
+                _ => return Err("/isla inicio | fin | info | tamano 30 | bloque Alex 60"),
+            };
+            self.store_island(next)?;
+            if args == ["fin"] {
+                self.visits.corners.remove(&id);
+            }
+            Ok(msg)
+        })()
+        .unwrap_or_else(str::to_owned);
+        tell(host, c, &reply);
+        true
+    }
+    pub(super) fn prepare_plot(
+        &self,
+        host: &LanHost,
+        i: usize,
+        base: [i32; 3],
+        pos: [i32; 3],
+        off: bool,
+    ) -> Result<Option<Registry>> {
+        let g = &host.hub.guests[i];
+        let stack = if off {
+            g.offhand.as_ref()
+        } else {
+            g.inventory.get(g.selected).and_then(Option::as_ref)
+        };
+        let Some(serial) = stack.and_then(ticket) else {
+            return Ok(None);
+        };
+        if !g.placed
+            || !g.loaded
+            || g.dead
+            || g.spectator()
+            || g.permission < self.policy.permissions.claims
+            || g.dimension != self.dim.id()
+        {
+            return Err("No puedes reclamar aquí.");
+        }
+        if pos[1] != base[1] + 1
+            || !self
+                .res
+                .facts()
+                .get(self.world.block(base[0], base[1], base[2]))
+                .full_collision
+            || !self
+                .res
+                .facts()
+                .is_air(self.world.block(pos[0], pos[1], pos[2]))
+        {
+            return Err("Coloca el bloque sobre una superficie sólida y despejada.");
+        }
+        let mut next = self.claims.clone();
+        let r = next.redeem(&g.dimension, pos, g.uuid, &g.name, serial)?;
+        if !self.border.contains(r.x as f64 + 0.5, r.z as f64 + 0.5)
+            || !self
+                .border
+                .contains(r.end_x as f64 + 0.5, r.end_z as f64 + 0.5)
+        {
+            return Err("La parcela cruza el borde del mundo.");
+        }
+        if let Some([x, _, z]) = self.level.world_spawn
+            && g.dimension == self.level.spawn_dimension()
+            && host.hub.spawn_protection > 0
+        {
+            let radius = host.hub.spawn_protection as u32;
+            if x.abs_diff(x.clamp(r.x, r.end_x))
+                .max(z.abs_diff(z.clamp(r.z, r.end_z)))
+                <= radius
+            {
+                return Err("La parcela invade la protección de aparición.");
+            }
+        }
+        Ok(Some(next))
+    }
+    pub(super) fn finish_plot(
+        &mut self,
+        host: &mut LanHost,
+        i: usize,
+        pos: [i32; 3],
+        next: Registry,
+        off: bool,
+    ) {
+        let g = &host.hub.guests[i];
+        let c = g.conn;
+        if &*self
+            .res
+            .facts()
+            .get(self.world.block(pos[0], pos[1], pos[2]))
+            .name
+            != "minecraft:grass_block"
+        {
+            return;
+        }
+        let Some(area) = next.bounds(&g.dimension, pos) else {
+            return;
+        };
+        if let Err(e) = self.store_island(next) {
+            tell(host, c, e);
+            return;
+        }
+        let g = &mut host.hub.guests[i];
+        let slot = if off {
+            Some(&mut g.offhand)
+        } else {
+            g.inventory.get_mut(g.selected)
+        };
+        if let Some(s) = slot
+            && s.as_ref().and_then(ticket).is_some()
+        {
+            *s = None;
+        }
+        host.hub.send_inventory(i);
+        super::claims::outline(host, c, pos, area);
+        tell(
+            host,
+            c,
+            &format!(
+                "Parcela protegida · {}. Usa /trust jugador use,containers.",
+                bounds(area)
+            ),
+        );
+    }
+    pub(super) fn island_peace(
+        &self,
+        host: &LanHost,
+        attacker: Option<u32>,
+        Victim::Guest(target): Victim,
+    ) -> bool {
+        let safe = |c| {
+            host.hub
+                .guest(c)
+                .is_some_and(|g| self.claims.inside(&g.dimension, coords(g.position)))
+        };
+        safe(target) || attacker.is_some_and(safe)
+    }
+}

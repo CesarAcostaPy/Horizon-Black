@@ -2,6 +2,8 @@
 
 En esta versión, **Esc → Multijugador** muestra solo **Chat de voz** y **Ajustes de audio**. Los demás módulos siguen disponibles por comandos.
 
+Consulta [Isla y parcelas](isla.md) para delimitar la zona segura y entregar bloques de protección.
+
 ## Voz y jugadores
 
 Activa **Chat de voz** en la pantalla principal. La indicación bajo **Ajustes de audio** muestra el modo configurado. Si usas **Pulsar para hablar**, mantén V durante la partida. En **Ajustes de audio** puedes elegir el dispositivo, cambiar el modo y comprobar la autorización del servidor.

@@ -1391,6 +1391,7 @@ impl Game<'_> {
         {
             self.clans = horizon_friends::clans::Book::load(&self.world_root, super::multiplayer::clan_limit())?;
             self.policy = super::multiplayer::policy();
+            self.visits = Default::default();
             self.market = Default::default();
             self.market.enabled = super::multiplayer::economy_enabled();
             self.travel.grave_limit = super::multiplayer::grave_limit();
@@ -2644,6 +2645,8 @@ impl Game<'_> {
         self.tick_travel(&mut host);
         #[cfg(feature = "horizon-extras")]
         self.market.tick(&host);
+        #[cfg(feature = "horizon-extras")]
+        self.island_tick(&mut host);
         self.register_native_commands(&mut host);
         self.resend_native_trees(&mut host);
         // The host's own commands' (and command blocks') players moving

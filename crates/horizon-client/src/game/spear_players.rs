@@ -222,6 +222,8 @@ impl Game<'_> {
         s: &PlayerStab,
     ) -> Option<Landed> {
         let victim = Victim::Guest(s.victim);
+        #[cfg(feature = "horizon-extras")]
+        if self.island_peace(host,Some(attacker),victim) { return None; }
         let g = host.hub.guest(s.victim).filter(|g| !g.dead)?;
         let id = g.entity_id;
         let (attacker_id, attacker_name) = host

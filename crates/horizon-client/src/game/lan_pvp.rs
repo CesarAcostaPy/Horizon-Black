@@ -280,6 +280,11 @@ impl Game<'_> {
         let Some(mut host) = self.lan.take() else {
             return self.projectile_hit(p, hit);
         };
+        #[cfg(feature = "horizon-extras")]
+        if self.island_peace(&host, p.guest, victim) {
+            self.lan = Some(host);
+            return Ok(());
+        }
         let team_of = |game: &Self, name: &str| game.score.board.players_team(name).cloned();
         let attacker = match p.guest {
             Some(conn) => host.hub.guest(conn).and_then(|g| team_of(self, &g.name)),
@@ -389,6 +394,8 @@ impl Game<'_> {
     /// The hit landing on the victim with its extra knockback, then the
     /// attacker's attack sound. Whether the victim was hurt.
     pub(super) fn pvp_land(&mut self, host: &mut LanHost, victim: Victim, s: &Strike) -> bool {
+        #[cfg(feature = "horizon-extras")]
+        if self.island_peace(host, s.attacker, victim) { return false; }
         // ServerPlayer.canHarmPlayer: the pvp game rule, then the victim's
         // team (Player.canHarmPlayer: allies only with friendly fire on).
         let team = match victim {
@@ -674,6 +681,8 @@ impl Game<'_> {
             Vec::new()
         };
         for (victim, id, team) in victims {
+            #[cfg(feature = "horizon-extras")]
+            if self.island_peace(host, sweep.attacker, victim) { continue; }
             if sweep.skip == Some(id)
                 || horizon_client::scoreboard::teams_allied(team.as_ref(), sweep.team.as_ref())
                 || !self.ui.rules.bool("pvp")

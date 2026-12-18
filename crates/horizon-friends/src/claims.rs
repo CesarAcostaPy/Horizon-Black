@@ -1,3 +1,6 @@
+mod island;
+pub use island::Rect;
+use island::{Island, Save};
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, io, path::Path};
 
@@ -21,6 +24,7 @@ pub struct Claim {
 #[derive(Default, Clone)]
 pub struct Registry {
     pub limit: usize,
+    island: Island,
     entries: BTreeMap<String, BTreeMap<(i32, i32), Claim>>,
 }
 #[derive(Serialize, Deserialize)]
@@ -50,6 +54,11 @@ impl Claim {
 }
 impl Registry {
     pub fn get(&self, dim: &str, pos: [i32; 3]) -> Option<&Claim> {
+        if self.inside(dim, pos)
+            && let Some(p) = self.island.plots.iter().find(|p| p.area.contains(pos))
+        {
+            return Some(&p.claim);
+        }
         self.entries.get(dim)?.get(&chunk(pos))
     }
     pub fn denies(&self, dim: &str, pos: [i32; 3], id: u128, right: u8) -> bool {
@@ -67,6 +76,7 @@ impl Registry {
         self.entries
             .values()
             .flat_map(|d| d.values())
+            .chain(self.island.plots.iter().map(|p| &p.claim))
             .filter(|c| c.owner == k)
             .count()
     }
@@ -77,6 +87,9 @@ impl Registry {
         id: u128,
         name: &str,
     ) -> Result<(), &'static str> {
+        if self.zone().is_some() {
+            return Err("Usa un bloque de parcela dentro de la isla.");
+        }
         if self.get(dim, pos).is_some() {
             return Err("El terreno ya tiene dueño.");
         }
@@ -102,9 +115,7 @@ impl Registry {
         group: Option<u64>,
     ) -> Result<(), &'static str> {
         let c = self
-            .entries
-            .get_mut(dim)
-            .and_then(|d| d.get_mut(&chunk(pos)))
+            .at_mut(dim, pos)
             .filter(|c| c.owns(id))
             .ok_or("Solo el dueño puede compartir este terreno.")?;
         c.clan = group;
@@ -113,6 +124,12 @@ impl Registry {
     pub fn release(&mut self, dim: &str, pos: [i32; 3], id: u128) -> Result<(), &'static str> {
         if !self.get(dim, pos).is_some_and(|c| c.owns(id)) {
             return Err("Solo el dueño puede liberar este terreno.");
+        }
+        if self.inside(dim, pos)
+            && let Some(i) = self.island.plots.iter().position(|p| p.area.contains(pos))
+        {
+            self.island.plots.remove(i);
+            return Ok(());
         }
         self.entries.get_mut(dim).unwrap().remove(&chunk(pos));
         Ok(())
@@ -127,9 +144,7 @@ impl Registry {
         rights: u8,
     ) -> Result<(), &'static str> {
         let c = self
-            .entries
-            .get_mut(dim)
-            .and_then(|d| d.get_mut(&chunk(pos)))
+            .at_mut(dim, pos)
             .filter(|c| c.owns(id))
             .ok_or("Solo el dueño puede cambiar permisos.")?;
         if rights == 0 {
@@ -173,7 +188,14 @@ impl Registry {
             Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(result),
             Err(e) => return Err(e),
         };
-        for r in serde_json::from_slice::<Vec<Record>>(&bytes)? {
+        let records = match serde_json::from_slice::<Save>(&bytes)? {
+            Save::Legacy(v) => v,
+            Save::Current { chunks, island } => {
+                result.island = island;
+                chunks
+            }
+        };
+        for r in records {
             let valid = |s: &str| u128::from_str_radix(s, 16).is_ok_and(|v| key(v) == s);
             if !valid(&r.claim.owner)
                 || r.claim
@@ -211,7 +233,13 @@ impl Registry {
             })
             .collect();
         let tmp = dir.join("claims.json.tmp");
-        std::fs::write(&tmp, serde_json::to_vec_pretty(&records)?)?;
+        std::fs::write(
+            &tmp,
+            serde_json::to_vec_pretty(&Save::Current {
+                chunks: records,
+                island: self.island.clone(),
+            })?,
+        )?;
         std::fs::rename(tmp, dir.join("claims.json"))
     }
 }

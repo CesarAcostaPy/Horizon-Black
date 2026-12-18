@@ -179,6 +179,8 @@ mod clans;
 #[cfg(feature = "horizon-extras")]
 mod claims;
 #[cfg(feature = "horizon-extras")]
+mod island;
+#[cfg(feature = "horizon-extras")]
 mod travel;
 #[cfg(feature = "horizon-extras")]
 mod voice;
@@ -2435,6 +2437,8 @@ struct Game<'a> {
     market: commerce::Market,
     #[cfg(feature = "horizon-extras")]
     clans: horizon_friends::clans::Book,
+    #[cfg(feature = "horizon-extras")]
+    visits: island::Visits,
     #[cfg(feature = "horizon-extras")]
     claims: horizon_friends::claims::Registry,
     #[cfg(feature = "horizon-extras")]
@@ -11569,6 +11573,8 @@ impl<'a> Game<'a> {
             market: Default::default(),
             #[cfg(feature = "horizon-extras")]
             clans: Default::default(),
+            #[cfg(feature = "horizon-extras")]
+            visits: Default::default(),
             #[cfg(feature = "horizon-extras")]
             claims: Default::default(),
             #[cfg(feature = "horizon-extras")]

@@ -715,6 +715,11 @@ impl Game<'_> {
         let Some(mut host) = self.lan.take() else {
             return;
         };
+        #[cfg(feature = "horizon-extras")]
+        if self.island_peace(&host,t.guest,super::lan_pvp::Victim::Guest(conn)) {
+            self.lan=Some(host);
+            return;
+        }
         let team_of = |game: &Self, name: &str| game.score.board.players_team(name).cloned();
         let attacker = match t.guest {
             Some(c) => host.hub.guest(c).and_then(|g| team_of(self, &g.name)),

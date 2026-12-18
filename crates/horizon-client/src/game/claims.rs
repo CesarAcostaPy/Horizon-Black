@@ -50,7 +50,7 @@ fn say(host: &LanHost, c: u32, line: &str, overlay: bool) {
         }));
     }
 }
-fn outline(host: &LanHost, c: u32, [x, y, z]: [i32; 3]) {
+pub(super) fn outline(host: &LanHost, c: u32, [_, y, _]: [i32; 3], area: claims::Rect) {
     let Some(g) = host.hub.guest(c) else { return };
     let Some(id) = host
         .hub
@@ -58,13 +58,14 @@ fn outline(host: &LanHost, c: u32, [x, y, z]: [i32; 3]) {
     else {
         return;
     };
-    let (a, b) = (x & !15, z & !15);
-    for i in 0..16 {
+    let (a,b)=(area.x,area.z);
+    let side=area.end_x-a+1;
+    for i in (0..side).step_by(((side+63)/64) as usize) {
         for [px, pz] in [
             [a + i, b],
-            [a + 16, b + i],
-            [a + 16 - i, b + 16],
-            [a, b + 16 - i],
+            [a + side, b + i],
+            [a + side - i, b + side],
+            [a, b + side - i],
         ] {
             g.send(&C::LevelParticles(play::LevelParticles {
                 particle: Particle { id, data: None },
@@ -177,7 +178,7 @@ impl Game<'_> {
             let args = words.collect::<Vec<_>>();
             if cmd == "claiminfo" || cmd == "claimborder" {
                 if cmd == "claimborder" {
-                    outline(host, c, pos);
+                    outline(host, c, pos, self.claims.bounds(dim,pos).unwrap_or_else(||claims::Rect::chunk(pos)));
                 }
                 let mut info = format!(
                     "Terreno {x}, {z} · {} / {} · ",
@@ -186,6 +187,9 @@ impl Game<'_> {
                 );
                 if let Some(cl) = self.claims.get(dim, pos) {
                     info.push_str(&cl.name);
+                    if let Some(r)=self.claims.bounds(dim,pos){
+                        info.push_str(&format!(" · X {} a {} · Z {} a {}",r.x,r.end_x,r.z,r.end_z));
+                    }
                     if cl.owns(g.uuid) && cmd == "claiminfo" {
                         for m in cl.members.values() {
                             let rights =
@@ -277,7 +281,7 @@ impl Game<'_> {
                 .map_err(|_| "No se guardaron los cambios. Revisa la carpeta del mundo.")?;
             self.claims = next;
             if cmd == "claim" {
-                outline(host, c, pos)
+                outline(host, c, pos,claims::Rect::chunk(pos))
             }
             Ok(format!("{text} · {x}, {z}"))
         })()
