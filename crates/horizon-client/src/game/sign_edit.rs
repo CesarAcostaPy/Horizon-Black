@@ -574,6 +574,8 @@ impl Game<'_> {
         let Some(g) = host.hub.guest(conn) else {
             return;
         };
+        #[cfg(feature = "horizon-extras")]
+        if self.claim_build_denied(g.uuid,p.pos) { return; }
         let (uuid, name) = (g.uuid, g.name.clone());
         let key = (p.pos[0], p.pos[1], p.pos[2]);
         let lines = p.lines.join(" ");

@@ -1,6 +1,7 @@
 #[derive(Default, serde::Deserialize)]
 #[serde(default, deny_unknown_fields)]
 struct Modules {
+    claims: ClaimPolicy,
     voice: VoicePolicy,
     homes: Homes,
     teleport: Teleport,
@@ -63,4 +64,24 @@ pub(super) fn travel_policy() -> (usize, bool, u64, u64) {
         t.warmup.unwrap_or(5).min(60),
         t.cooldown.unwrap_or(60).min(3600),
     )
+}
+
+#[derive(Default, serde::Deserialize)]
+#[serde(default, deny_unknown_fields)]
+struct ClaimPolicy {
+    enabled: Option<bool>,
+    max_chunks: Option<usize>,
+}
+pub(super) fn claim_limit() -> usize {
+    let path = horizon_client::logging::player_dir().join("multiplayer.toml");
+    let config = std::fs::read_to_string(path)
+        .ok()
+        .and_then(|s| toml::from_str::<Modules>(&s).ok())
+        .unwrap_or_default()
+        .claims;
+    if config.enabled.unwrap_or(true) {
+        config.max_chunks.unwrap_or(16).clamp(1, 256)
+    } else {
+        0
+    }
 }

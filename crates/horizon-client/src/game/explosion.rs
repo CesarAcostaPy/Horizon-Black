@@ -1338,6 +1338,8 @@ impl Game<'_> {
         let mut targets = self.exploded_positions(center, radius, resists, source.portal_proof);
         let dimension = self.dim.id();
         self.native_explosion_detonate(dimension, center, source.entity, &mut targets);
+        #[cfg(feature = "horizon-extras")]
+        targets.retain(|p| self.claims.get(dimension,*p).is_none());
         let pushed =
             self.explosion_hurt_entities(center, radius, damage_type, interaction, &targets);
         if interaction != BlockInteraction::Keep {

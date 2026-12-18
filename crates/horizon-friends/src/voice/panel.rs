@@ -10,6 +10,9 @@ struct State {
     muted: bool,
     volume: u16,
     menu: Option<crate::travel::Menu>,
+    land: bool,
+    release: Option<(i32, i32, std::time::Instant)>,
+    permission: usize,
     index: usize,
     confirm: Option<(String, std::time::Instant)>,
     pending: Option<Action>,
@@ -27,6 +30,9 @@ static STATE: Mutex<State> = Mutex::new(State {
     muted: false,
     volume: 100,
     menu: None,
+    land: false,
+    release: None,
+    permission: 0,
     index: 0,
     confirm: None,
     pending: None,
@@ -42,6 +48,16 @@ pub fn receive(data: &[u8]) {
                 s.index = 0;
                 s.confirm = None;
             }
+        }
+        if m.land.is_none() {
+            s.land = false;
+        }
+        if !m
+            .land
+            .as_ref()
+            .is_some_and(|l| l.mine && s.release.is_some_and(|(x, z, _)| (l.x, l.z) == (x, z)))
+        {
+            s.release = None;
         }
         s.menu = Some(m);
     }
@@ -70,8 +86,147 @@ pub fn update(mut players: Vec<(u128, String)>, config: &super::Config) {
             .min(200);
     }
 }
+const PRESETS: [(&str, &str); 4] = [
+    ("use", "horizon.land.use"),
+    ("containers", "horizon.land.storage"),
+    ("build", "horizon.land.build"),
+    ("all", "horizon.land.all"),
+];
 impl State {
+    fn land_act(&mut self, row: usize, act: Act) {
+        if !matches!(act, Act::Press | Act::PressBack) {
+            return;
+        }
+        let Some(l) = self.menu.as_ref().and_then(|m| m.land.as_ref()) else {
+            return;
+        };
+        let confirm = self.release.take();
+        let cmd = match row {
+            0 => {
+                self.land = false;
+                None
+            }
+            3 => Some("/claimborder".into()),
+            4 if l.mine => {
+                if confirm
+                    .is_some_and(|(x, z, t)| (x, z) == (l.x, l.z) && t.elapsed().as_secs() < 5)
+                {
+                    Some(format!("/unclaim {} {}", l.x, l.z))
+                } else {
+                    self.release = Some((l.x, l.z, std::time::Instant::now()));
+                    None
+                }
+            }
+            4 if l.owner.is_none() && l.used < l.limit => Some("/claim".into()),
+            5 if l.mine && !self.players.is_empty() => {
+                let n = self.players.len();
+                let i = self
+                    .players
+                    .iter()
+                    .position(|p| Some(p.0) == self.selected)
+                    .unwrap_or(0);
+                self.selected =
+                    Some(self.players[(i + if act == Act::Press { 1 } else { n - 1 }) % n].0);
+                None
+            }
+            6 if l.mine => {
+                self.permission = (self.permission
+                    + if act == Act::Press {
+                        1
+                    } else {
+                        PRESETS.len() - 1
+                    })
+                    % PRESETS.len();
+                None
+            }
+            7 | 8 if l.mine => self
+                .players
+                .iter()
+                .find(|p| Some(p.0) == self.selected && crate::travel::valid_name(&p.1))
+                .map(|p| {
+                    if row == 7 {
+                        format!("/trust {} {}", p.1, PRESETS[self.permission].0)
+                    } else {
+                        format!("/untrust {}", p.1)
+                    }
+                }),
+            9 if l.mine => Some("/claiminfo".into()),
+            _ => None,
+        };
+        if let Some(c) = cmd {
+            self.pending = Some(Action::Command(c));
+        }
+    }
+    fn land_rows(&self, rows: &mut Vec<Row>, m: &crate::travel::Menu, l: &crate::travel::Land) {
+        rows.push(Row::button("horizon.land.return"));
+        rows.push(Row::Heading("horizon.land.title"));
+        rows.push(Row::Note(format!(
+            "X {}  Z {}   ·   {}   ·   {}/{}",
+            l.x,
+            l.z,
+            l.owner.as_deref().unwrap_or("—"),
+            l.used,
+            l.limit
+        )));
+        rows.push(Row::button("horizon.land.border").half());
+        let label = if l.mine {
+            if self
+                .release
+                .is_some_and(|(_, _, t)| t.elapsed().as_secs() < 5)
+            {
+                "horizon.land.confirm"
+            } else {
+                "horizon.land.release"
+            }
+        } else if l.owner.is_some() {
+            "horizon.land.taken"
+        } else {
+            "horizon.land.claim"
+        };
+        rows.push(
+            Row::button(label)
+                .half()
+                .active(l.mine || (l.owner.is_none() && l.used < l.limit)),
+        );
+        if l.mine {
+            let player = self.players.iter().find(|p| Some(p.0) == self.selected);
+            rows.push(Row::Cycle {
+                label: "horizon.mp.player",
+                value: Label::Value(player.map_or("—", |p| p.1.as_str()).into()),
+            });
+            rows.push(Row::Cycle {
+                label: "horizon.land.permission",
+                value: Label::Key(PRESETS[self.permission].1),
+            });
+            rows.push(
+                Row::button("horizon.land.grant")
+                    .half()
+                    .active(player.is_some()),
+            );
+            rows.push(
+                Row::button("horizon.land.revoke")
+                    .half()
+                    .active(player.is_some()),
+            );
+            rows.push(Row::button("horizon.land.list"));
+        }
+        if !m.message.is_empty() {
+            rows.push(Row::Note(m.message.clone()));
+        }
+    }
     fn act(&mut self, row: usize, act: Act) {
+        if self.land {
+            return self.land_act(row, act);
+        }
+        if row == 1
+            && self.menu.as_ref().is_some_and(|m| m.land.is_some())
+            && matches!(act, Act::Press | Act::PressBack)
+        {
+            self.land = true;
+            self.permission = 0;
+            self.release = None;
+            return;
+        }
         if row == 0 && matches!(act, Act::Press | Act::PressBack) {
             self.pending = Some(Action::Settings);
             return;
@@ -161,7 +316,18 @@ impl Page for Panel {
     fn rows(&self, rows: &mut Vec<Row>) {
         let s = STATE.lock().unwrap();
         rows.push(Row::button("horizon.voice.menu.title"));
-        rows.push(Row::Heading("horizon.mp.players"));
+        if let Some(m) = s.menu.as_ref()
+            && let Some(l) = m.land.as_ref()
+        {
+            if s.land {
+                rows.pop();
+                s.land_rows(rows, m, l);
+                return;
+            }
+            rows.push(Row::button("horizon.land.title"));
+        } else {
+            rows.push(Row::Heading("horizon.mp.players"));
+        }
         if let Some((i, (_, name))) = s
             .players
             .iter()
@@ -307,6 +473,65 @@ mod travel_tests {
         assert_eq!(
             s.pending.take(),
             Some(Action::Command("/tpdeny Alex".into()))
+        );
+    }
+}
+
+#[cfg(test)]
+mod claim_tests {
+    use super::*;
+    use crate::travel::{Land, Menu};
+    fn panel(mine: bool) -> State {
+        State {
+            land: true,
+            players: vec![(2, "Alex".into())],
+            selected: Some(2),
+            menu: Some(Menu {
+                land: Some(Land {
+                    x: -1,
+                    z: 2,
+                    mine,
+                    owner: Some("Owner".into()),
+                    limit: 16,
+                    used: 1,
+                }),
+                ..Default::default()
+            }),
+            ..Default::default()
+        }
+    }
+    #[test]
+    fn confirm_release_checks_coordinates() {
+        let mut s = panel(true);
+        s.act(4, Act::Press);
+        assert!(s.pending.is_none());
+        s.menu.as_mut().unwrap().land.as_mut().unwrap().x = 1;
+        s.act(4, Act::Press);
+        assert!(s.pending.is_none());
+        s.act(4, Act::Press);
+        assert_eq!(s.pending, Some(Action::Command("/unclaim 1 2".into())));
+    }
+    #[test]
+    fn visitors_cannot_grant_or_release() {
+        let mut s = panel(false);
+        for i in [4, 4, 7, 8] {
+            s.act(i, Act::Press);
+            assert!(s.pending.is_none());
+        }
+    }
+    #[test]
+    fn grants_only_selected_permission() {
+        let mut s = panel(true);
+        s.act(6, Act::Press);
+        s.act(7, Act::Press);
+        assert_eq!(
+            s.pending.take(),
+            Some(Action::Command("/trust Alex containers".into()))
+        );
+        s.act(8, Act::Press);
+        assert_eq!(
+            s.pending.take(),
+            Some(Action::Command("/untrust Alex".into()))
         );
     }
 }

@@ -80,6 +80,19 @@ impl Game<'_> {
             message: msg.to_owned(),
             ..Default::default()
         };
+        if self.claims.limit > 0 && g.placed && g.loaded {
+            let pos = g.position.map(|v| v.floor() as i32);
+            let (x, z) = horizon_friends::claims::chunk(pos);
+            let claim = self.claims.get(&g.dimension, pos);
+            m.land = Some(travel::Land {
+                x,
+                z,
+                owner: claim.map(|cl| cl.name.clone()),
+                mine: claim.is_some_and(|cl| cl.owns(g.uuid)),
+                used: self.claims.count(g.uuid),
+                limit: self.claims.limit,
+            });
+        }
         if limit > 0 {
             match travel::read(&self.world_root, u.1) {
                 Ok(h) => m.homes = h.into_keys().collect(),

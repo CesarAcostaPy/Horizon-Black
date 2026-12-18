@@ -68,6 +68,8 @@ impl Game<'_> {
     /// protection radius (at the block the bucket's own ray met), then
     /// `player.mayUseItemAt` (adventure mode's `can_place_on`).
     pub(super) fn bucket_use_refused(&self, pos: [i32; 3]) -> bool {
+        #[cfg(feature = "horizon-extras")]
+        if self.lan_acting_uuid.is_some_and(|id| self.claim_build_denied(id,pos)) { return true; }
         self.lan_acting_spawn_protection
             .is_some_and(|radius| self.spawn_protects(radius, self.dim.id(), pos))
             || (!self.may_build() && !self.can_place_on_in_adventure(pos))

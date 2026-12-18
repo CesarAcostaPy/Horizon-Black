@@ -13,3 +13,8 @@ enabled = true
 # Tiempos en segundos
 warmup = 5
 cooldown = 60
+
+[claims]
+enabled = true
+# Cupo por jugador, sumando las dimensiones de este mundo (1 a 256).
+max_chunks = 16

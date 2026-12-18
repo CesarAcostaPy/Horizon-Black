@@ -21,7 +21,18 @@ pub fn valid_name(s: &str) -> bool {
             .all(|c| c.is_ascii_alphanumeric() || c == b'_' || c == b'-')
 }
 #[derive(Default, Clone, Serialize, Deserialize)]
+pub struct Land {
+    pub x: i32,
+    pub z: i32,
+    pub owner: Option<String>,
+    pub mine: bool,
+    pub used: usize,
+    pub limit: usize,
+}
+#[derive(Default, Clone, Serialize, Deserialize)]
 pub struct Menu {
+    #[serde(default)]
+    pub land: Option<Land>,
     pub homes: Vec<String>,
     pub limit: usize,
     pub travel: bool,
@@ -35,7 +46,12 @@ impl Menu {
             return None;
         }
         let m: Self = serde_json::from_slice(data).ok()?;
-        (m.limit <= 16
+        (m.land.as_ref().is_none_or(|l| {
+            l.limit <= 256
+                && l.owner
+                    .as_ref()
+                    .is_none_or(|n| n.len() <= 64 && !n.chars().any(char::is_control))
+        }) && m.limit <= 16
             && m.homes.len() <= 16
             && m.homes.iter().all(|s| valid_name(s))
             && m.requester.as_ref().is_none_or(|s| valid_name(s))

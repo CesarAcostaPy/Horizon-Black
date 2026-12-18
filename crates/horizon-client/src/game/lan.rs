@@ -1387,6 +1387,10 @@ impl Game<'_> {
         net: NetConfig,
         config: HubConfig,
     ) -> Result<()> {
+        #[cfg(feature = "horizon-extras")]
+        {
+            self.claims = horizon_friends::claims::Registry::load(&self.world_root, super::multiplayer::claim_limit())?;
+        }
         let mut sync = sync_data(&self.options.resources, &self.pack_files())?;
         let features = if self.level.enabled_features.is_empty() {
             vec!["minecraft:vanilla".to_owned()]

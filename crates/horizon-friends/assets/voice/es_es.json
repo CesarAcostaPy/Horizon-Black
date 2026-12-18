@@ -63,5 +63,20 @@
   "horizon.mp.go": "Viajar",
   "horizon.mp.confirm": "Confirmar borrado",
   "horizon.mp.delete": "Eliminar",
-  "horizon.mp.save": "Guardar aquí"
+  "horizon.mp.save": "Guardar aquí",
+  "horizon.land.title": "Terrenos",
+  "horizon.land.return": "Volver a multijugador",
+  "horizon.land.border": "Ver límites",
+  "horizon.land.claim": "Reclamar",
+  "horizon.land.release": "Liberar",
+  "horizon.land.confirm": "Confirmar",
+  "horizon.land.taken": "Ocupado",
+  "horizon.land.permission": "Permiso",
+  "horizon.land.use": "Mecanismos",
+  "horizon.land.storage": "Contenedores",
+  "horizon.land.build": "Construcción",
+  "horizon.land.all": "Todos",
+  "horizon.land.grant": "Aplicar",
+  "horizon.land.revoke": "Retirar todos",
+  "horizon.land.list": "Ver miembros en el chat"
 }

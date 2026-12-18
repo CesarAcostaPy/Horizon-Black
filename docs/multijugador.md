@@ -34,3 +34,34 @@ Copia [el ejemplo](multiplayer.example.toml) como multiplayer.toml junto a horiz
 ## Comprobación en partida
 
 Usa dos perfiles en un mundo de prueba. Guarda un hogar distinto por perfil, reconecta y comprueba que las listas conservan sus valores. Prueba rechazar una solicitud y luego aceptar otra. Comprueba que solo viaja el solicitante. Repite cambiando de bloque durante la espera. Finalmente, bloquea el espacio de llegada de un hogar y verifica que se cancela el viaje.
+
+## Terrenos
+
+En **Esc → Multijugador → Terrenos**, comprueba las coordenadas del chunk, el nombre del dueño y tu cupo usado. Un guion indica que el terreno está libre. Cada terreno ocupa 16 × 16 bloques y abarca toda la altura de esa dimensión. **Ver límites** dibuja el perímetro unos instantes a la altura de tus pies. Solo tú recibes esas partículas.
+
+Pulsa **Reclamar** fuera del área reservada para la aparición. Para compartir el terreno, selecciona a otro jugador conectado y el permiso que quieras darle. **Aplicar** sustituye sus permisos anteriores sobre ese terreno. **Retirar todos** deja a ese jugador sin permisos. **Liberar** requiere dos pulsaciones en cinco segundos y elimina también la lista de permisos.
+
+| Comando | Acción sobre el chunk donde estás |
+|---|---|
+| /claim | Reclama el terreno libre. |
+| /claimborder | Muestra los límites con partículas. |
+| /claiminfo | Consulta dueño y cupo. El dueño también recibe la lista de miembros en el chat. |
+| /trust Alex use | Permite accionar mecanismos como puertas, botones y palancas. |
+| /trust Alex containers | Permite abrir contenedores, incluidos cofres y barriles. |
+| /trust Alex build | Permite colocar y romper bloques. Para romper un cofre también se necesita containers. |
+| /trust Alex use,containers | Combina permisos. Para conceder los tres, usa all. |
+| /untrust Alex | Revoca todos los permisos de Alex, incluso si se desconectó. |
+| /unclaim | Muestra el comando de confirmación con las coordenadas del chunk. |
+
+Usa la mano vacía para abrir cofres o activar mecanismos si no tienes permiso de construcción. Un cofre doble requiere permiso en las dos mitades. Los permisos se vinculan al UUID del jugador. El dueño puede tener hasta 64 miembros por terreno.
+
+En la sección [claims] de multiplayer.toml, max_chunks tiene un valor inicial de 16 por jugador y admite de 1 a 256. El cupo suma las dimensiones del mismo mundo. Reinicia el servidor o vuelve a abrir el mundo para aplicar cambios. Con enabled en false se conservan los datos y se desactivan las protecciones. Incluye data/horizon/claims.json en tus copias de seguridad. Si el registro está dañado, el servidor devuelve un error al cargarlo para evitar abrir el mundo sin protección.
+
+### Alcance y pruebas en partida
+
+La protección cubre acciones directas sobre bloques, accesos a contenedores y mecanismos habituales, daño de explosiones a bloques, propagación del fuego y movimientos de fluidos o pistones desde fuera del terreno. El daño a jugadores y criaturas sigue las reglas del mundo. Las tolvas, vagonetas, entidades y circuitos complejos requieren pruebas adicionales antes de abrir un servidor público.
+
+1. Con dos perfiles, reclama un chunk y prueba romper y colocar bloques desde el contiguo. Repite en coordenadas negativas.
+2. Concede solo containers y prueba abrir un cofre con la mano vacía, romperlo y usar una palanca. Revoca el permiso mientras el cofre está abierto.
+3. Comprueba los límites con un cofre doble, agua y pistones que crucen la frontera. Prueba también dos terrenos contiguos del mismo dueño.
+4. Reinicia, comprueba dueño y permisos, libera el terreno y confirma que vuelve a quedar disponible.

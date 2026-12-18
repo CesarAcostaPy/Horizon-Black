@@ -1799,6 +1799,9 @@ impl Game<'_> {
     /// and in reach, or its vehicle exists and is in reach. True with none open.
     fn container_menu_valid(&self, g: &horizon_client::lan::guest::Guest) -> bool {
         g.menu.as_ref().is_none_or(|m| {
+            #[cfg(feature = "horizon-extras")]
+            if let Some((x,y,z)) = m.pos && y != super::minecarts::CART_KEY_Y
+                && self.claim_denies(g.uuid,[x,y,z],horizon_friends::claims::CONTAINERS) { return false; }
             !(m.slots.valid(&self.world) && !m.slots.still_valid(&self.world, g, m.pos))
                 && !m.pos.is_some_and(|k| {
                     k.1 == super::minecarts::CART_KEY_Y && !self.chest_vehicle_still_valid(k.2, g)
@@ -2110,6 +2113,8 @@ impl Game<'_> {
                     }
                     // ServerPlayerGameMode.handleBlockBreakAction: no dig starts
                     // under spawn protection (the ack puts the block back).
+                    #[cfg(feature = "horizon-extras")]
+                    if self.claim_interaction(host, gi, a.pos, a.pos, false, true) { return; }
                     if self.under_spawn_protection(host, gi, a.pos) {
                         self.spawn_protection_message(host, conn, a.pos);
                         return;
@@ -2407,6 +2412,13 @@ impl Game<'_> {
                     self.build_limit_message(host, conn, false, min_y);
                     return;
                 }
+                #[cfg(feature = "horizon-extras")]
+                let denied = self.claim_interaction(host, gi, p.pos, hit.beside(), p.hand == 1, false);
+                #[cfg(not(feature = "horizon-extras"))]
+                let denied = false;
+                if denied {
+                    // Fall through to the authoritative block updates below.
+                } else
                 if self.under_spawn_protection(host, gi, p.pos) {
                     self.spawn_protection_message(host, conn, p.pos);
                 } else if self
@@ -2493,6 +2505,8 @@ impl Game<'_> {
                             g.with_hand(hand, |g| g.spawn_egg_fluid_hit())
                         })
                         .flatten();
+                    #[cfg(feature = "horizon-extras")]
+                    if hit.is_some_and(|h| self.claim_build_denied(host.hub.guests[gi].uuid,h.pos)) { return; }
                     if hit.is_some_and(|h| self.under_spawn_protection(host, gi, h.pos)) {
                         return;
                     }
@@ -3416,6 +3430,8 @@ impl Game<'_> {
         if canceled {
             return;
         }
+        #[cfg(feature = "horizon-extras")]
+        if self.claim_command(host, conn, command) { return; }
         #[cfg(feature = "horizon-extras")]
         if self.travel_command(host, conn, command) { return; }
         if self.guest_message_command(host, conn, command, signed.as_ref()) {

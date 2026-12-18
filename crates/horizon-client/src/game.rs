@@ -169,6 +169,8 @@ mod setblock_order_tests;
 #[cfg(feature = "horizon-extras")]
 mod multiplayer;
 #[cfg(feature = "horizon-extras")]
+mod claims;
+#[cfg(feature = "horizon-extras")]
 mod travel;
 #[cfg(feature = "horizon-extras")]
 mod voice;
@@ -849,6 +851,8 @@ struct GameLevel<'w> {
     client_side: bool,
     /// Only the integrated or dedicated server dispatches native observations.
     native_authoritative: bool,
+    #[cfg(feature = "horizon-extras")]
+    claims: &'w horizon_friends::claims::Registry,
     native_player: Option<u128>,
     /// `Level.isDebug`: `setBlock` changes nothing.
     debug: bool,
@@ -1107,6 +1111,14 @@ impl LevelAccess for GameLevel<'_> {
                 horizon_world::level::Spread::Fluid => "fluid",
                 horizon_world::level::Spread::Fire => "fire",
             };
+            #[cfg(feature = "horizon-extras")]
+            if self.claims.crosses_into(
+                native_hooks::dimension_id(self.dimension),
+                [from.x, from.y, from.z],
+                [to.x, to.y, to.z],
+            ) {
+                return false;
+            }
             self.native_block_spread(self.dimension, kind, from, to, &mut canceled);
         }
         !canceled
@@ -1127,6 +1139,8 @@ impl LevelAccess for GameLevel<'_> {
     fn allow_block_ignite(&self, pos: BlockPos, cause: &'static str) -> bool {
         let mut cancel = false;
         if self.native_authoritative {
+            #[cfg(feature = "horizon-extras")]
+            if self.claims.get(native_hooks::dimension_id(self.dimension), [pos.x, pos.y, pos.z]).is_some() { return false; }
             self.native_block_ignite(self.dimension, self.native_player, pos, cause, &mut cancel);
         }
         !cancel
@@ -1134,6 +1148,8 @@ impl LevelAccess for GameLevel<'_> {
     fn allow_block_burn(&self, pos: BlockPos) -> bool {
         let mut cancel = false;
         if self.native_authoritative {
+            #[cfg(feature = "horizon-extras")]
+            if self.claims.get(native_hooks::dimension_id(self.dimension), [pos.x, pos.y, pos.z]).is_some() { return false; }
             self.native_block_burn(self.dimension, pos, &mut cancel);
         }
         !cancel
@@ -1242,6 +1258,18 @@ impl LevelAccess for GameLevel<'_> {
         let mut canceled = false;
         if self.native_authoritative {
             let step = direction.normal();
+            #[cfg(feature = "horizon-extras")]
+            {
+                let dim = native_hooks::dimension_id(self.dimension);
+                let base = [piston.x, piston.y, piston.z];
+                let outside = |p: &BlockPos| self.claims.crosses_into(dim, base, [p.x, p.y, p.z]);
+                let enters = |p: &BlockPos| self.claims.crosses_into(
+                    dim, base, [p.x + step[0], p.y + step[1], p.z + step[2]],
+                );
+                if push.iter().chain(destroy).any(outside) || push.iter().any(enters) {
+                    return false;
+                }
+            }
             self.native_piston_move(self.dimension, piston, step, push, destroy, &mut canceled);
         }
         !canceled
@@ -2393,6 +2421,8 @@ struct Game<'a> {
     audio: Audio,
     #[cfg(feature = "horizon-extras")]
     voice: voice::Voice,
+    #[cfg(feature = "horizon-extras")]
+    claims: horizon_friends::claims::Registry,
     #[cfg(feature = "horizon-extras")]
     travel: travel::Travel,
     music: horizon_client::music::MusicManager,
@@ -3953,6 +3983,8 @@ impl Game<'_> {
             golem_chests: &golem_chests,
             client_side: self.remote.is_some(),
             native_authoritative,
+            #[cfg(feature = "horizon-extras")]
+            claims: &self.claims,
             native_player: self.lan_acting_uuid,
             debug: self.world_debug,
             native_sounds: &mut self.creatures.lan_sounds,
@@ -8046,6 +8078,8 @@ impl Game<'_> {
             if self.bucket_use_refused(hit.pos) {
                 return Ok(UseResult::Fail);
             }
+            #[cfg(feature = "horizon-extras")]
+            if self.lan_acting_uuid.is_some_and(|id| self.claim_build_denied(id,hit.beside())) { return Ok(UseResult::Fail); }
             let target = self.bucket_target(content, &hit);
             let mut canceled = false;
             self.native_fill_bucket(stack, target, &mut canceled);
@@ -11515,6 +11549,8 @@ impl<'a> Game<'a> {
             audio,
             #[cfg(feature = "horizon-extras")]
             voice: Default::default(),
+            #[cfg(feature = "horizon-extras")]
+            claims: Default::default(),
             #[cfg(feature = "horizon-extras")]
             travel: Default::default(),
             music: {

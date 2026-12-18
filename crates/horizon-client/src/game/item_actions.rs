@@ -165,6 +165,8 @@ impl Game<'_> {
         else {
             return false;
         };
+        #[cfg(feature = "horizon-extras")]
+        if self.claim_build_denied(uuid,[pos.x,pos.y,pos.z]) { return true; }
         let mut cancel = false;
         self.native_block_place(
             uuid,

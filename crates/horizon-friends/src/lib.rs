@@ -258,3 +258,5 @@ pub mod voice;
 
 #[cfg(feature = "voice")]
 pub mod travel;
+#[cfg(feature = "voice")]
+pub mod claims;

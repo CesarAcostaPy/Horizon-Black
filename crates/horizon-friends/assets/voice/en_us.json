@@ -63,5 +63,20 @@
   "horizon.mp.go": "Travel",
   "horizon.mp.confirm": "Confirm deletion",
   "horizon.mp.delete": "Delete",
-  "horizon.mp.save": "Save here"
+  "horizon.mp.save": "Save here",
+  "horizon.land.title": "Land claims",
+  "horizon.land.return": "Back to multiplayer",
+  "horizon.land.border": "Show borders",
+  "horizon.land.claim": "Claim",
+  "horizon.land.release": "Release",
+  "horizon.land.confirm": "Confirm",
+  "horizon.land.taken": "Taken",
+  "horizon.land.permission": "Permission",
+  "horizon.land.use": "Mechanisms",
+  "horizon.land.storage": "Containers",
+  "horizon.land.build": "Building",
+  "horizon.land.all": "All",
+  "horizon.land.grant": "Apply",
+  "horizon.land.revoke": "Revoke all",
+  "horizon.land.list": "List members in chat"
 }
