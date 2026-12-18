@@ -110,6 +110,15 @@ impl Game<'_> {
             let (x, z) = horizon_friends::claims::chunk(pos);
             let claim = self.claims.get(&g.dimension, pos);
             m.land = Some(travel::Land {
+                island: Some(travel::IslandView {
+                    admin: g.permission >= 3,
+                    me: g.name.clone(),
+                    size: self.claims.size(),
+                    inside: self.claims.inside(&g.dimension,pos),
+                    defined: self.claims.zone().is_some(),
+                    started: self.visits.corners.contains_key(&g.uuid),
+                    bounds: self.claims.bounds(&g.dimension,pos).map(|r|[r.x,r.z,r.end_x,r.end_z]),
+                }),
                 x,
                 z,
                 owner: claim.map(|cl| cl.name.clone()),

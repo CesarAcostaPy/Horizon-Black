@@ -2,7 +2,21 @@
 
 El administrador construye la isla a mano y delimita una zona segura rectangular. Los límites incluyen ambas esquinas y toda la altura de la dimensión. No se detecta la costa automáticamente.
 
-## Preparar el servidor
+## Configuración desde el menú
+
+En el servidor, abre **Esc → Multijugador → Parcelas**. Los operadores de nivel 3 o 4 tienen un apartado **Configurar isla**.
+
+1. Ajusta **Lado del terreno** y pulsa **Usar para próximas entregas iniciales** si quieres cambiar el valor de 30. El tamaño de los bloques ya emitidos se conserva.
+2. Desde una esquina pulsa **Marcar primera esquina**. Cierra el menú y ve a la esquina opuesta. Vuelve al panel y pulsa **Confirmar esquina final**. Comprueba los límites con **Consultar zona y tamaño inicial**.
+3. Para entregar un bloque adicional, elige el tamaño y el destinatario conectado. Pulsa **Entregar bloque de este tamaño**. Esta acción no cambia el tamaño inicial.
+
+## Ver la parcela en el mundo
+
+Selecciona el bloque especial en la mano principal y apunta a la parte superior del suelo. Sin mover la mira abre **Parcelas → Vista previa**. Aparecerá el perímetro durante 12 segundos solo para ti si la posición es válida. El bloque sigue en tu inventario. Para reclamar, coloca el bloque con clic derecho en el mismo punto. El servidor vuelve a comprobar la parcela en la posición donde realmente lo coloques.
+
+Dentro de la parcela usa **Ver límites** para repetir el efecto. El propietario puede seleccionar a otro jugador en línea y aplicar **Puertas y cofres** sin conceder construcción. **Liberar** exige confirmación y no devuelve el bloque.
+
+## Preparar el servidor por comandos
 
 1. Entra al servidor. Si hace falta, escribe `op JugadorUno` en la consola del servidor local. Los comandos de administración de isla requieren nivel 3 o 4.
 2. En el chat, marca una esquina con `/isla inicio`. Ve a la esquina opuesta y escribe `/isla fin`. La zona funciona desde ese momento. Repite ambos pasos para cambiarla. La nueva zona debe incluir las parcelas existentes.

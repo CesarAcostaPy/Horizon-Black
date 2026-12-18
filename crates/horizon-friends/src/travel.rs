@@ -22,12 +22,25 @@ pub fn valid_name(s: &str) -> bool {
 }
 #[derive(Default, Clone, Serialize, Deserialize)]
 pub struct Land {
+    #[serde(default)]
+    pub island: Option<IslandView>,
+
     pub x: i32,
     pub z: i32,
     pub owner: Option<String>,
     pub mine: bool,
     pub used: usize,
     pub limit: usize,
+}
+#[derive(Default, Clone, Serialize, Deserialize)]
+pub struct IslandView {
+    pub admin: bool,
+    pub me: String,
+    pub size: i32,
+    pub inside: bool,
+    pub defined: bool,
+    pub started: bool,
+    pub bounds: Option<[i32;4]>,
 }
 #[derive(Default, Clone, Serialize, Deserialize)]
 pub struct Grave {
@@ -123,7 +136,7 @@ impl Menu {
             return None;
         }
         (m.land.as_ref().is_none_or(|l| {
-            l.limit <= 256
+            l.limit <= 256 && l.island.as_ref().is_none_or(|v| (1..=256).contains(&v.size) && valid_name(&v.me))
                 && l.owner
                     .as_ref()
                     .is_none_or(|n| n.len() <= 64 && !n.chars().any(char::is_control))

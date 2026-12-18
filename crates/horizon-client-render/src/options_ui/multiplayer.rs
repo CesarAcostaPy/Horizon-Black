@@ -52,7 +52,14 @@ impl Hub {
         let Entry::Heading(hint) = rows.get(2)? else {
             return None;
         };
-        if rows.len() == 3
+        let plots = matches!(
+            rows.get(3),
+            Some(Entry::Button {
+                label: "horizon.land.title",
+                ..
+            })
+        );
+        if (rows.len() == 3 || plots)
             && matches!(
                 rows[1],
                 Entry::Button {
@@ -62,7 +69,7 @@ impl Hub {
             )
         {
             let width = (w - 16.).min(310.).floor();
-            let height = 133.;
+            let height = if plots { 180. } else { 133. };
             let x = ((w - width) / 2.).floor();
             let y = ((h - height) / 2.).floor();
             let mut voice = button(
@@ -82,9 +89,34 @@ impl Hub {
             );
             audio.row = 1;
             audio.h = 30.;
-            let done = button(x + width - 96., y + 105., 88., tr("gui.done"), Act::Done);
+            let mut widgets = vec![voice, audio];
+            if let Some(Entry::Button {
+                label: "horizon.land.title",
+                active,
+                ..
+            }) = rows.get(3)
+            {
+                let mut plot = button(
+                    x + 8.,
+                    y + 105.,
+                    width - 16.,
+                    tr("horizon.land.title"),
+                    Act::PageRow(id, 3),
+                );
+                plot.h = 40.;
+                plot.row = 7;
+                widgets.push(if *active { plot } else { inactive(plot) });
+            }
+            let done = button(
+                x + width - 96.,
+                y + height - 28.,
+                88.,
+                tr("gui.done"),
+                Act::Done,
+            );
+            widgets.push(done);
             return Some(Self {
-                widgets: vec![voice, audio, done],
+                widgets,
                 x,
                 y,
                 width,

@@ -47,7 +47,7 @@ impl Detail {
         if !matches!(
             rows.first(),
             Some(Entry::Button {
-                label: "horizon.land.return" | "horizon.clan.return",
+                label: "horizon.land.return" | "horizon.clan.return" | "horizon.plot.return",
                 ..
             })
         ) {
@@ -59,6 +59,7 @@ impl Detail {
                 Some(("horizon.clan.title", 2, PALETTE[1]))
             }
             Entry::Heading("horizon.shop.balance") => Some(("horizon.shop.title", 3, PALETTE[2])),
+            Entry::Heading("horizon.plot.admin") => Some(("horizon.plot.admin", 4, PALETTE[3])),
             Entry::Heading("horizon.land.title") => Some(("horizon.land.title", 4, PALETTE[3])),
             Entry::Heading("horizon.mp.travel") => Some(("horizon.mp.travel", 5, PALETTE[4])),
             Entry::Heading("horizon.mp.homes") => Some(("horizon.mp.homes", 6, PALETTE[5])),

@@ -1,6 +1,6 @@
 # Multijugador
 
-En esta versión, **Esc → Multijugador** muestra solo **Chat de voz** y **Ajustes de audio**. Los demás módulos siguen disponibles por comandos.
+En esta versión, **Esc → Multijugador** muestra **Chat de voz**, **Ajustes de audio** y **Parcelas**. Los demás módulos siguen disponibles por comandos.
 
 Consulta [Isla y parcelas](isla.md) para delimitar la zona segura y entregar bloques de protección.
 

@@ -225,6 +225,19 @@ impl Game<'_> {
                     return;
                 }
                 if let Action::Command(ref cmd) = action {
+                    if matches!(cmd.as_str(), "/isla limites" | "/isla vista" | "/claiminfo") {
+                        let line = if cmd == "/isla vista" {
+                            self.pick()
+                                .map(|h| format!("/isla vista {} {} {}", h.pos[0], h.pos[1], h.pos[2]))
+                                .unwrap_or_else(|| cmd.clone())
+                        } else {
+                            cmd.clone()
+                        };
+                        self.pause = false;
+                        let _ = self.execute_pause_action(0);
+                        self.send_chat(&line);
+                        return;
+                    }
                     self.send_chat(cmd);
                     return;
                 }

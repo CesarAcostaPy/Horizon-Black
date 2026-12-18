@@ -2,7 +2,7 @@ use horizon_platform::pages::{Act, Label, Page, Place, Row};
 use std::sync::Mutex;
 pub const ID: &str = "horizon.multiplayer";
 // Keep the server modules available while the pause menu is limited to audio.
-const VOICE_ONLY: bool = true;
+const COMPACT: bool = true;
 pub struct Panel;
 pub static PANEL: Panel = Panel;
 #[derive(Default, Copy, Clone, PartialEq)]
@@ -16,6 +16,9 @@ enum Section {
 }
 #[derive(Default)]
 struct State {
+    admin: bool,
+    size: Option<i32>,
+    recipient: Option<u128>,
     section: Section,
     voice: bool,
     hint: &'static str,
@@ -46,6 +49,9 @@ pub enum Action {
     Volume(u128, u16),
 }
 static STATE: Mutex<State> = Mutex::new(State {
+    admin: false,
+    size: None,
+    recipient: None,
     section: Section::Main,
     voice: false,
     hint: "horizon.voice.menu.off",
@@ -76,6 +82,14 @@ pub fn receive(data: &[u8]) {
                 s.index = 0;
                 s.confirm = None;
             }
+        }
+        if !m
+            .land
+            .as_ref()
+            .and_then(|l| l.island.as_ref())
+            .is_some_and(|v| v.admin)
+        {
+            s.admin = false;
         }
         if m.land.is_none() {
             s.land = false;
@@ -134,14 +148,18 @@ pub fn update(mut players: Vec<(u128, String)>, config: &super::Config) {
             .min(200);
     }
 }
-const PRESETS: [(&str, &str); 4] = [
+const PRESETS: [(&str, &str); 5] = [
     ("use", "horizon.land.use"),
     ("containers", "horizon.land.storage"),
     ("build", "horizon.land.build"),
     ("all", "horizon.land.all"),
+    ("use,containers", "horizon.plot.both"),
 ];
 impl State {
     fn land_act(&mut self, row: usize, act: Act) {
+        if self.admin {
+            return self.admin_act(row, act);
+        }
         if !matches!(act, Act::Press | Act::PressBack) {
             return;
         }
@@ -154,7 +172,13 @@ impl State {
                 self.land = false;
                 None
             }
-            3 => Some("/claimborder".into()),
+            3 if l.owner.is_some() => Some("/isla limites".into()),
+            10 if l.island.as_ref().is_some_and(|v| v.admin) => {
+                self.admin = true;
+                self.size = None;
+                self.recipient = None;
+                None
+            }
             4 if l.mine => {
                 if confirm
                     .is_some_and(|(x, z, t)| (x, z) == (l.x, l.z) && t.elapsed().as_secs() < 5)
@@ -165,7 +189,7 @@ impl State {
                     None
                 }
             }
-            4 if l.owner.is_none() && l.used < l.limit => Some("/claim".into()),
+            4 if l.owner.is_none() && l.used < l.limit => Some("/isla vista".into()),
             5 if l.mine && !self.players.is_empty() => {
                 let n = self.players.len();
                 let i = self
@@ -206,17 +230,32 @@ impl State {
         }
     }
     fn land_rows(&self, rows: &mut Vec<Row>, m: &crate::travel::Menu, l: &crate::travel::Land) {
+        if self.admin
+            && let Some(v) = l.island.as_ref().filter(|v| v.admin)
+        {
+            return self.admin_rows(rows, m, v);
+        }
         rows.push(Row::button("horizon.land.return"));
         rows.push(Row::Heading("horizon.land.title"));
-        rows.push(Row::Note(format!(
-            "X {}  Z {}   ·   {}   ·   {}/{}",
-            l.x,
-            l.z,
-            l.owner.as_deref().unwrap_or("—"),
-            l.used,
-            l.limit
-        )));
-        rows.push(Row::button("horizon.land.border").half());
+        if let Some([x, z, a, b]) = l.island.as_ref().and_then(|v| v.bounds) {
+            rows.push(Row::Note(format!(
+                "{} · X {x}…{a} · Z {z}…{b} · {}/{}",
+                l.owner.as_deref().unwrap_or("—"),
+                l.used,
+                l.limit
+            )));
+        } else {
+            rows.push(Row::Heading(match l.island.as_ref() {
+                Some(v) if v.inside => "horizon.plot.free",
+                Some(v) if v.defined => "horizon.plot.outside",
+                _ => "horizon.plot.unset",
+            }));
+        }
+        rows.push(
+            Row::button("horizon.land.border")
+                .half()
+                .active(l.owner.is_some()),
+        );
         let label = if l.mine {
             if self
                 .release
@@ -229,13 +268,14 @@ impl State {
         } else if l.owner.is_some() {
             "horizon.land.taken"
         } else {
-            "horizon.land.claim"
+            "horizon.plot.preview"
         };
-        rows.push(
-            Row::button(label)
-                .half()
-                .active(l.mine || (l.owner.is_none() && l.used < l.limit)),
-        );
+        rows.push(Row::button(label).half().active(
+            l.mine
+                || (l.owner.is_none()
+                    && l.used < l.limit
+                    && l.island.as_ref().is_some_and(|v| v.inside)),
+        ));
         if l.mine {
             let player = self.players.iter().find(|p| Some(p.0) == self.selected);
             rows.push(Row::Cycle {
@@ -257,6 +297,15 @@ impl State {
                     .active(player.is_some()),
             );
             rows.push(Row::button("horizon.land.list"));
+        } else {
+            rows.extend((0..5).map(|_| Row::Space(0)));
+        }
+        if l.island.as_ref().is_some_and(|v| v.admin) {
+            rows.push(Row::button("horizon.plot.admin"));
+        }
+        if l.owner.is_none() {
+            rows.push(Row::Heading("horizon.plot.hint"));
+            rows.push(Row::Heading("horizon.plot.center"));
         }
         if !m.message.is_empty() {
             rows.push(Row::Note(m.message.clone()));
@@ -453,7 +502,10 @@ impl Page for Panel {
                 });
                 rows.push(Row::button("horizon.mp.audio"));
                 rows.push(Row::Heading(s.hint));
-                if VOICE_ONLY {
+                if COMPACT {
+                    rows.push(Row::button("horizon.land.title").active(
+                        menu.is_some_and(|m| m.land.as_ref().is_some_and(|l| l.island.is_some())),
+                    ));
                     return;
                 }
                 rows.push(Row::Heading("horizon.mp.social"));
@@ -600,8 +652,17 @@ impl Page for Panel {
         }
     }
     fn act(&self, row: usize, act: Act) {
-        if !VOICE_ONLY || row < 2 {
-            STATE.lock().unwrap().navigate(row, act);
+        let mut s = STATE.lock().unwrap();
+        if COMPACT && !s.land && row == 3 {
+            if s.menu
+                .as_ref()
+                .and_then(|m| m.land.as_ref())
+                .is_some_and(|l| l.island.is_some())
+            {
+                s.act(1, act);
+            }
+        } else if !COMPACT || s.land || row < 2 {
+            s.navigate(row, act);
         }
     }
 }
@@ -688,6 +749,7 @@ mod claim_tests {
             selected: Some(2),
             menu: Some(Menu {
                 land: Some(Land {
+                    island: None,
                     x: -1,
                     z: 2,
                     mine,
@@ -1274,5 +1336,151 @@ mod navigation_tests {
             s.navigate(4, Act::Press);
             assert_eq!(s.pending.take(), Some(Action::Command("/spawn".into())));
         }
+    }
+}
+
+impl State {
+    fn target_name<'a>(&'a self, v: &'a crate::travel::IslandView) -> Option<&'a str> {
+        let name = match self.recipient {
+            None => v.me.as_str(),
+            Some(id) => self.players.iter().find(|p| p.0 == id)?.1.as_str(),
+        };
+        crate::travel::valid_name(name).then_some(name)
+    }
+    fn admin_rows(
+        &self,
+        rows: &mut Vec<Row>,
+        m: &crate::travel::Menu,
+        v: &crate::travel::IslandView,
+    ) {
+        let n = self.size.unwrap_or(v.size);
+        rows.push(Row::button("horizon.plot.return"));
+        rows.push(Row::Heading("horizon.plot.admin"));
+        rows.push(Row::Heading(if v.started {
+            "horizon.plot.next"
+        } else {
+            "horizon.plot.first"
+        }));
+        rows.push(Row::button("horizon.plot.start").half());
+        rows.push(Row::button("horizon.plot.finish").half().active(v.started));
+        rows.push(Row::Slider {
+            label: "horizon.plot.size",
+            value: (n - 1) as f32 / 255.,
+            text: Label::Value(format!("{n} × {n}")),
+        });
+        rows.push(Row::button("horizon.plot.default").active(n != v.size));
+        let target = self.target_name(v);
+        rows.push(Row::Cycle {
+            label: "horizon.plot.recipient",
+            value: Label::Value(target.unwrap_or("—").into()),
+        });
+        rows.push(Row::button("horizon.plot.give").active(v.defined && target.is_some()));
+        rows.push(Row::button("horizon.plot.info"));
+        if !m.message.is_empty() {
+            rows.push(Row::Note(m.message.clone()));
+        }
+    }
+    fn admin_act(&mut self, row: usize, act: Act) {
+        let Some(v) = self
+            .menu
+            .as_ref()
+            .and_then(|m| m.land.as_ref())
+            .and_then(|l| l.island.as_ref())
+            .filter(|v| v.admin)
+        else {
+            return;
+        };
+        if let Act::Slide(x) = act {
+            if row == 5 && x.is_finite() {
+                self.size = Some(1 + (x.clamp(0., 1.) * 255.).round() as i32);
+            }
+            return;
+        }
+        if !matches!(act, Act::Press | Act::PressBack) {
+            return;
+        }
+        let n = self.size.unwrap_or(v.size);
+        let cmd = match row {
+            0 => {
+                self.admin = false;
+                return;
+            }
+            3 => "/isla inicio".into(),
+            4 if v.started => "/isla fin".into(),
+            6 if n != v.size => format!("/isla tamano {n}"),
+            7 => {
+                let len = self.players.len() + 1;
+                let current = self
+                    .players
+                    .iter()
+                    .position(|p| Some(p.0) == self.recipient)
+                    .map_or(0, |i| i + 1);
+                let next = (current + if act == Act::Press { 1 } else { len - 1 }) % len;
+                self.recipient = next
+                    .checked_sub(1)
+                    .and_then(|i| self.players.get(i))
+                    .map(|p| p.0);
+                return;
+            }
+            8 if v.defined => {
+                let Some(name) = self.target_name(v) else {
+                    return;
+                };
+                format!("/isla bloque {name} {n}")
+            }
+            9 => "/isla info".into(),
+            _ => return,
+        };
+        self.pending = Some(Action::Command(cmd));
+    }
+}
+#[cfg(test)]
+mod plot_tests {
+    use super::*;
+    fn panel(admin: bool) -> State {
+        State {
+            land: true,
+            menu: Some(crate::travel::Menu {
+                land: Some(crate::travel::Land {
+                    limit: 16,
+                    island: Some(crate::travel::IslandView {
+                        me: "Alex".into(),
+                        size: 30,
+                        admin,
+                        inside: true,
+                        defined: true,
+                        ..Default::default()
+                    }),
+                    ..Default::default()
+                }),
+                ..Default::default()
+            }),
+            ..Default::default()
+        }
+    }
+    #[test]
+    fn preview_never_claims() {
+        let mut s = panel(false);
+        s.navigate(10, Act::Press);
+        assert!(!s.admin);
+        s.navigate(4, Act::Press);
+        assert_eq!(s.pending, Some(Action::Command("/isla vista".into())));
+    }
+    #[test]
+    fn operator_can_select_size_and_recipient() {
+        let mut s = panel(true);
+        s.players.push((9, "Sol".into()));
+        s.navigate(10, Act::Press);
+        assert!(s.admin);
+        s.navigate(5, Act::Slide(59. / 255.));
+        s.navigate(7, Act::Press);
+        s.navigate(8, Act::Press);
+        assert_eq!(
+            s.pending.take(),
+            Some(Action::Command("/isla bloque Sol 60".into()))
+        );
+        s.players.clear();
+        s.navigate(8, Act::Press);
+        assert!(s.pending.is_none());
     }
 }

@@ -7,7 +7,8 @@ const MARK: &str = "horizon_plot";
 type Result<T> = std::result::Result<T, &'static str>;
 #[derive(Default)]
 pub(super) struct Visits {
-    corners: HashMap<u128, (String, [i32; 3])>,
+    outlines: HashMap<(u32, u128), (String, Rect, std::time::Instant)>,
+    pub(super) corners: HashMap<u128, (String, [i32; 3])>,
     seen: HashMap<(u32, u128), bool>,
     last: Option<std::time::Instant>,
 }
@@ -88,6 +89,16 @@ impl Game<'_> {
         self.visits
             .seen
             .retain(|&(c, id), _| host.hub.guest(c).is_some_and(|g| g.uuid == id));
+        self.visits.outlines.retain(|&(c, id), (dim, area, at)| {
+            let Some(g) = host.hub.guest(c) else {
+                return false;
+            };
+            if g.uuid != id || g.dimension != *dim || at.elapsed().as_secs() >= 12 {
+                return false;
+            }
+            super::claims::outline(host, c, coords(g.position), *area);
+            true
+        });
         for i in 0..host.hub.guests.len() {
             let g = &host.hub.guests[i];
             if !g.placed || !g.loaded || g.dead {
@@ -151,6 +162,54 @@ impl Game<'_> {
                     },
                 ));
             }
+            if args == ["limites"] || args.first() == Some(&"vista") {
+                if g.permission < self.policy.permissions.claims {
+                    return Err("No tienes permiso para consultar parcelas.");
+                }
+                let area = if args == ["limites"] {
+                    self.claims
+                        .bounds(&dim, pos)
+                        .ok_or("Entra en una parcela para ver sus límites.")?
+                } else {
+                    let ["vista", x, y, z] = args.as_slice() else {
+                        return Err(
+                            "Mira la cara superior del suelo con el bloque de parcela en la mano.",
+                        );
+                    };
+                    let parse = |s: &str| s.parse::<i32>().map_err(|_| "Coordenadas inválidas.");
+                    let base = [parse(x)?, parse(y)?, parse(z)?];
+                    if base[1] < self.world.shape.min_y
+                        || base[1] >= self.world.shape.max_y() - 1
+                        || base.iter().zip(pos).any(|(a, b)| a.abs_diff(b) > 8)
+                    {
+                        return Err("Acércate al centro de la parcela.");
+                    }
+                    let i = host
+                        .hub
+                        .guests
+                        .iter()
+                        .position(|p| p.conn == c)
+                        .ok_or("Jugador desconectado.")?;
+                    let center = [base[0], base[1] + 1, base[2]];
+                    let next = self
+                        .prepare_plot(host, i, base, center, false)?
+                        .ok_or("Selecciona el bloque de parcela en tu mano principal.")?;
+                    next.bounds(&dim, center)
+                        .ok_or("No se encontró la parcela.")?
+                };
+                self.visits
+                    .outlines
+                    .insert((c, id), (dim, area, std::time::Instant::now()));
+                return Ok(format!(
+                    "{} · {} · 12 s",
+                    if args == ["limites"] {
+                        "Parcela"
+                    } else {
+                        "Vista previa sin reclamar"
+                    },
+                    bounds(area)
+                ));
+            }
             if g.permission < 3 {
                 return Err("Necesitas nivel de operador 3.");
             }
@@ -207,6 +266,7 @@ impl Game<'_> {
         })()
         .unwrap_or_else(str::to_owned);
         tell(host, c, &reply);
+        self.travel_menu(host, c, false, &reply);
         true
     }
     pub(super) fn prepare_plot(
@@ -309,15 +369,15 @@ impl Game<'_> {
             *s = None;
         }
         host.hub.send_inventory(i);
-        super::claims::outline(host, c, pos, area);
-        tell(
-            host,
-            c,
-            &format!(
-                "Parcela protegida · {}. Usa /trust jugador use,containers.",
-                bounds(area)
-            ),
+        let owner = &host.hub.guests[i];
+        self.visits.outlines.insert(
+            (c, owner.uuid),
+            (owner.dimension.to_string(), area, std::time::Instant::now()),
         );
+        super::claims::outline(host, c, pos, area);
+        let msg = format!("Parcela protegida · {}", bounds(area));
+        tell(host, c, &msg);
+        self.travel_menu(host, c, false, &msg);
     }
     pub(super) fn island_peace(
         &self,
