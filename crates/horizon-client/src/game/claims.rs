@@ -82,11 +82,16 @@ fn outline(host: &LanHost, c: u32, [x, y, z]: [i32; 3]) {
 impl Game<'_> {
     pub(super) fn claim_denies(&self, id: u128, pos: [i32; 3], right: u8) -> bool {
         let dim = self.dim.id();
-        self.claims.denies(dim, pos, id, right)
+        let denied = |at| {
+            self.claims
+                .get(dim, at)
+                .is_some_and(|c| !self.clans.shared_access(c, id) && !c.allows(id, right))
+        };
+        denied(pos)
             || (right & CONTAINERS != 0
                 && self
                     .chest_other_half((pos[0], pos[1], pos[2]))
-                    .is_some_and(|(x, y, z)| self.claims.denies(dim, [x, y, z], id, right)))
+                    .is_some_and(|(x, y, z)| denied([x, y, z])))
     }
     pub(super) fn claim_build_denied(&self, id: u128, pos: [i32; 3]) -> bool {
         let [x, y, z] = pos;

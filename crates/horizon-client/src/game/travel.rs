@@ -93,6 +93,17 @@ impl Game<'_> {
                 stacks: site.stacks,
             });
         }
+        if self.clans.limit > 0 {
+            let mut v = self.clans.view(g.uuid);
+            if let Some(cl) = self
+                .claims
+                .get(&g.dimension, g.position.map(|x| x.floor() as i32))
+            {
+                v.owner = cl.owns(g.uuid);
+                v.shared = cl.clan == Some(v.id) && v.id != 0 && v.owner;
+            }
+            m.clan = Some(v);
+        }
         if self.claims.limit > 0 && g.placed && g.loaded {
             let pos = g.position.map(|v| v.floor() as i32);
             let (x, z) = horizon_friends::claims::chunk(pos);

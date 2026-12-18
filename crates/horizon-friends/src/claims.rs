@@ -12,6 +12,8 @@ pub struct Member {
 }
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Claim {
+    #[serde(default)]
+    pub clan: Option<u64>,
     pub owner: String,
     pub name: String,
     pub members: BTreeMap<String, Member>,
@@ -85,10 +87,27 @@ impl Registry {
             chunk(pos),
             Claim {
                 owner: key(id),
+                clan: None,
                 name: name.into(),
                 members: BTreeMap::new(),
             },
         );
+        Ok(())
+    }
+    pub fn share(
+        &mut self,
+        dim: &str,
+        pos: [i32; 3],
+        id: u128,
+        group: Option<u64>,
+    ) -> Result<(), &'static str> {
+        let c = self
+            .entries
+            .get_mut(dim)
+            .and_then(|d| d.get_mut(&chunk(pos)))
+            .filter(|c| c.owns(id))
+            .ok_or("Solo el dueño puede compartir este terreno.")?;
+        c.clan = group;
         Ok(())
     }
     pub fn release(&mut self, dim: &str, pos: [i32; 3], id: u128) -> Result<(), &'static str> {

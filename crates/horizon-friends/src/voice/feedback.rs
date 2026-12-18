@@ -75,6 +75,11 @@ impl Layer for Microphone {
             Status::Ready => "horizon.voice.input.hud.ready.ptt",
         };
         let label = canvas.tr(key);
+        let label = if super::panel::voice_group() != 0 {
+            format!("Clan · {label}")
+        } else {
+            label.to_string()
+        };
         let width = canvas.text_width(&label) + 28.0;
         let Some((x, y)) = canvas.place(Corner::BottomLeft, width, 22.0) else {
             return;

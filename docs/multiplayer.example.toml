@@ -23,3 +23,8 @@ max_chunks = 16
 enabled = true
 # Máximo de tumbas pendientes por jugador (1 a 16).
 max_graves = 8
+
+[clans]
+enabled = true
+# De 2 a 64 jugadores, incluido el líder.
+max_members = 20

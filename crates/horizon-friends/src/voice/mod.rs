@@ -99,7 +99,8 @@ pub fn microphone(seq: u32, opus: &[u8]) -> Option<Vec<u8>> {
     Some(data)
 }
 pub fn frame(data: &[u8]) -> Option<(u128, u32, [f64; 3], &[u8])> {
-    if data.len() < 47 || data.len() > 46 + MAX_OPUS || data[..2] != [1, 3] {
+    if data.len() < 47 || data.len() > 46 + MAX_OPUS || !(data[0] == 1 && matches!(data[1], 3 | 6))
+    {
         return None;
     }
     let uuid = u128::from_be_bytes(data[2..18].try_into().ok()?);
@@ -153,6 +154,18 @@ impl Relay {
         allowed: bool,
         now: Instant,
     ) -> Vec<(u32, Vec<u8>)> {
+        self.receive_scoped(conn, data, players, allowed, now, |_| None)
+    }
+    /// Clan frames carry the selected group id and are never downgraded to proximity.
+    pub fn receive_scoped(
+        &mut self,
+        conn: u32,
+        data: &[u8],
+        players: &[Player],
+        allowed: bool,
+        now: Instant,
+        group: impl Fn(u128) -> Option<u64>,
+    ) -> Vec<(u32, Vec<u8>)> {
         self.peers.retain(|c, p| {
             players.iter().any(|g| g.conn == *c)
                 && now.duration_since(p.heard) < Duration::from_secs(15)
@@ -184,10 +197,26 @@ impl Relay {
             self.peers.remove(&conn);
             return vec![(conn, vec![1, 1, 0])];
         }
-        if data.len() < 7 || data.len() > 6 + MAX_OPUS || data[..2] != [1, 2] {
+        let clan = if data.starts_with(&[1, 5]) {
+            if data.len() < 15 {
+                return vec![];
+            }
+            let id = u64::from_be_bytes(data[2..10].try_into().unwrap());
+            if group(speaker.uuid) != Some(id) {
+                return vec![];
+            }
+            Some(id)
+        } else {
+            None
+        };
+        let offset = if clan.is_some() { 8 } else { 0 };
+        if data.len() < 7 + offset
+            || data.len() > 6 + offset + MAX_OPUS
+            || (clan.is_none() && data[..2] != [1, 2])
+        {
             return vec![];
         }
-        let seq = u32::from_be_bytes(data[2..6].try_into().expect("bounded"));
+        let seq = u32::from_be_bytes(data[2 + offset..6 + offset].try_into().expect("bounded"));
         let Some(peer) = self.peers.get_mut(&conn) else {
             return vec![];
         };
@@ -218,20 +247,28 @@ impl Relay {
         ] {
             output.extend(coordinate.to_be_bytes());
         }
-        output.extend(&data[6..]);
+        if clan.is_some() {
+            output[1] = 6;
+            output[22..46].fill(0);
+        }
+        output.extend(&data[6 + offset..]);
         players
             .iter()
             .filter(|p| {
                 p.conn != conn
                     && p.loaded
-                    && p.dimension == speaker.dimension
                     && self.peers.contains_key(&p.conn)
-                    && p.position
-                        .iter()
-                        .zip(speaker.position)
-                        .map(|(a, b)| (a - b).powi(2))
-                        .sum::<f64>()
-                        < self.range.map_or(RANGE, f64::from).powi(2)
+                    && if let Some(id) = clan {
+                        group(p.uuid) == Some(id)
+                    } else {
+                        p.dimension == speaker.dimension
+                            && p.position
+                                .iter()
+                                .zip(speaker.position)
+                                .map(|(a, b)| (a - b).powi(2))
+                                .sum::<f64>()
+                                < self.range.map_or(RANGE, f64::from).powi(2)
+                    }
             })
             .map(|p| (p.conn, output.clone()))
             .collect()

@@ -83,3 +83,35 @@ Las tumbas se guardan en los datos del jugador con su inventario. Conserva las c
 - En multiplayer.toml, [graves] admite enabled y max_graves. El límite predeterminado es 8 y el intervalo es de 1 a 16. Reinicia el servidor o vuelve a abrir el mundo para aplicar los cambios.
 - Desactivar la creación permite recuperar las tumbas existentes. Si se alcanza el límite o el servidor no puede conservar fielmente una pila, todo el botín de esa muerte cae al suelo como de costumbre.
 - Para probarlo en un mundo de ensayo, usa dos perfiles. Muere con una herramienta encantada, comprueba que el segundo jugador no puede recogerla, reinicia el servidor y vuelve con una sola ranura libre. Recoge el resto en una segunda visita y comprueba que repetir /recover no entrega objetos adicionales.
+
+## Clanes y alianzas
+
+Abre **Esc → Multijugador → Clanes**. Pulsa **Crear clan...**, completa el nombre en el chat y confirma con Enter. Admite de 3 a 16 letras ASCII, números, guion y guion bajo. Cada jugador pertenece a un solo clan por mundo.
+
+El líder administra rangos, alianzas y emblema. Los oficiales pueden invitar y expulsar miembros de rango inferior. Todos los miembros pueden conversar y compartir sus propios terrenos. **Miembros y alianzas** muestra los rangos, las alianzas y las propuestas recibidas. El panel muestra hasta 32 relaciones de cada tipo. Usa /clan info para ver la lista completa.
+
+| Comando | Acción |
+|---|---|
+| /clan create Mina | Crea Mina y te asigna el liderazgo. |
+| /clan invite Alex | Invita a un jugador conectado durante 120 segundos. |
+| /clan accept Mina o /clan deny Mina | Responde a la invitación. |
+| /clan promote Alex o /clan demote Alex | Asigna el rango de oficial o de miembro. |
+| /clan kick Alex | Expulsa a un miembro de rango inferior. |
+| /clan transfer Alex | Entrega el liderazgo y pasa a oficial. |
+| /clan leave | Sale del clan. El líder debe transferir el cargo antes de salir. |
+| /clan disband Mina | Disuelve el clan de forma inmediata. Solo el líder puede hacerlo. |
+| /clan banner | Copia el color y hasta seis patrones del estandarte de la mano principal. Se muestran como texto. |
+| /clan ally Pico | Propone una alianza. El líder de Pico la acepta con /clan ally Mina. |
+| /clan unally Pico | Cancela la propuesta o la alianza. |
+| /clan share on o /clan share off | Comparte o deja de compartir el terreno propio donde te encuentras. |
+| /cc mensaje | Envía un mensaje a los miembros conectados de tu clan. |
+
+**Compartir terreno** concede a todos los miembros acceso para construir, abrir contenedores y usar mecanismos. El propietario conserva la gestión. La autorización de clan solo funciona mientras ambos jugadores pertenezcan a ese clan. Si el dueño sale y luego vuelve al mismo clan, el acceso compartido vuelve a tener efecto. Los permisos individuales de /trust son independientes. Las alianzas no conceden acceso a tierras, chat ni voz.
+
+**Hablar solo al clan** cambia el destino del micrófono durante esta conexión. Requiere que el servidor y el jugador tengan la voz habilitada. El indicador de voz muestra Clan. Los demás miembros con voz activa pueden escucharte incluso en otra dimensión. Sigues oyendo a quienes hablan por proximidad. Al dejar el clan, el servidor descarta esos envíos. Desactiva el interruptor para volver a hablar por proximidad. Al desconectar se restablece el modo de proximidad. El servidor procesa los mensajes y el audio. No hay cifrado de extremo a extremo.
+
+En multiplayer.toml, [clans] admite enabled y max_members. El valor inicial es 20 y el intervalo va de 2 a 64. Reinicia el servidor para aplicar cambios. Las invitaciones caducan al reiniciar. Para restaurar un mundo, conserva juntos data/horizon/clans.json y data/horizon/claims.json.
+
+### Prueba en partida
+
+Con tres perfiles, crea un clan con dos jugadores y deja al tercero cerca del emisor. Comprueba que solo el compañero recibe /cc y la voz del clan, incluso al cambiar de dimensión. Comparte un terreno, expulsa al compañero y comprueba que pierde el acceso de clan. Reinicia el mundo y revisa la lista de miembros, el estandarte y la propiedad del terreno.

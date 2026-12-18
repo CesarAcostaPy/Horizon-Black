@@ -3431,6 +3431,8 @@ impl Game<'_> {
             return;
         }
         #[cfg(feature = "horizon-extras")]
+        if self.clan_command(host, conn, command) { return; }
+        #[cfg(feature = "horizon-extras")]
         if self.grave_command(host, conn, command) { return; }
         #[cfg(feature = "horizon-extras")]
         if self.claim_command(host, conn, command) { return; }

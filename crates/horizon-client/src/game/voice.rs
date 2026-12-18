@@ -68,8 +68,11 @@ impl Voice {
         self.last_test = None;
     }
     pub(super) fn disconnect(&mut self) {
-        self.stop();
         horizon_voice::panel::reset();
+        self.stop_session();
+    }
+    fn stop_session(&mut self) {
+        self.stop();
         self.allowed = false;
         self.hello = None;
         self.failed = false;
@@ -211,6 +214,11 @@ impl Game<'_> {
                 .map(|r| r.social_players())
                 .unwrap_or_default();
             if let Some(action) = panel::take() {
+                if let Action::Draft(prefix) = action {
+                    self.pause = false;
+                    self.open_chat(prefix, false);
+                    return;
+                }
                 if let Action::Command(ref cmd) = action {
                     self.send_chat(cmd);
                     return;
@@ -221,7 +229,7 @@ impl Game<'_> {
                 }
                 let id = match action {
                     Action::Mute(id, _) | Action::Volume(id, _) => id,
-                    Action::Settings | Action::Command(_) => return,
+                    Action::Settings | Action::Command(_) | Action::Draft(_) => return,
                 };
                 if players.iter().any(|p| p.0 == id) {
                     let key = format!("{id:032x}");
@@ -239,7 +247,7 @@ impl Game<'_> {
                         Action::Volume(_, v) => {
                             config.player_volume.insert(key, v);
                         }
-                        Action::Settings | Action::Command(_) => {}
+                        Action::Settings | Action::Command(_) | Action::Draft(_) => {}
                     }
                     self.audio.stop_live_audio("horizon.native.voice", Some(id));
                     self.voice.speakers.remove(&id);
@@ -343,7 +351,7 @@ impl Game<'_> {
             if self.voice.allowed {
                 self.send(packet(horizon_voice::LEAVE.to_vec()));
             }
-            self.voice.disconnect();
+            self.voice.stop_session();
             return;
         }
         if self
@@ -425,7 +433,12 @@ impl Game<'_> {
         }
         for bytes in output {
             self.voice.seq = self.voice.seq.wrapping_add(1);
-            if let Some(data) = horizon_voice::microphone(self.voice.seq, &bytes) {
+            if let Some(mut data) = horizon_voice::microphone(self.voice.seq, &bytes) {
+                let clan = horizon_voice::panel::voice_group();
+                if clan != 0 {
+                    data[1] = 5;
+                    data.splice(2..2, clan.to_be_bytes());
+                }
                 self.send(packet(data));
                 self.voice.tx += 1;
             }
@@ -520,7 +533,7 @@ impl Game<'_> {
             uuid,
             &samples[..n],
             RATE as u32,
-            Some(position),
+            if data[1] == 6 { None } else { Some(position) },
         );
     }
     pub(super) fn guest_voice(&mut self, host: &mut LanHost, conn: u32, data: &[u8]) {
@@ -541,7 +554,9 @@ impl Game<'_> {
         for (recipient, data) in
             self.voice
                 .relay
-                .receive(conn, data, &players, allowed, Instant::now())
+                .receive_scoped(conn, data, &players, allowed, Instant::now(), |u| {
+                    self.clans.id(u)
+                })
         {
             if let Some(guest) = host.hub.guest(recipient)
                 && guest.sender.pending.load(Ordering::Relaxed) < 64 * 1024
@@ -581,7 +596,7 @@ impl Game<'_> {
             ["off"] => {
                 self.send(packet(horizon_voice::LEAVE.to_vec()));
                 self.voice.config.enabled = false;
-                self.voice.disconnect();
+                self.voice.stop_session();
                 self.audio.stop_live_audio("horizon.native.voice", None);
                 save = true;
                 key = "horizon.voice.disabled";

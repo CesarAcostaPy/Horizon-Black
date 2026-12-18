@@ -39,6 +39,8 @@ pub struct Grave {
 #[derive(Default, Clone, Serialize, Deserialize)]
 pub struct Menu {
     #[serde(default)]
+    pub clan: Option<crate::clans::View>,
+    #[serde(default)]
     pub grave: Option<Grave>,
     #[serde(default)]
     pub land: Option<Land>,
@@ -51,10 +53,13 @@ pub struct Menu {
 }
 impl Menu {
     pub fn decode(data: &[u8]) -> Option<Self> {
-        if data.len() > 2048 {
+        if data.len() > 8192 {
             return None;
         }
         let m: Self = serde_json::from_slice(data).ok()?;
+        if m.clan.as_ref().is_some_and(|v| !v.valid()) {
+            return None;
+        }
         if m.grave.as_ref().is_some_and(|g| {
             g.dim.len() > 64
                 || !g
@@ -138,6 +143,6 @@ mod tests {
             ..Default::default()
         };
         assert!(Menu::decode(&serde_json::to_vec(&m).unwrap()).is_none());
-        assert!(Menu::decode(&[0; 2049]).is_none());
+        assert!(Menu::decode(&[0; 8193]).is_none());
     }
 }

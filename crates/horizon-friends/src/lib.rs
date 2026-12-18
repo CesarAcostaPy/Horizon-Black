@@ -260,3 +260,5 @@ pub mod voice;
 pub mod travel;
 #[cfg(feature = "voice")]
 pub mod claims;
+#[cfg(feature = "voice")]
+pub mod clans;

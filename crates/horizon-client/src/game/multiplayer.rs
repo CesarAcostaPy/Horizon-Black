@@ -1,6 +1,7 @@
 #[derive(Default, serde::Deserialize)]
 #[serde(default, deny_unknown_fields)]
 struct Modules {
+    clans: ClanPolicy,
     graves: GravePolicy,
     claims: ClaimPolicy,
     voice: VoicePolicy,
@@ -105,6 +106,29 @@ pub(super) fn grave_limit() -> usize {
     };
     if policy.enabled.unwrap_or(true) {
         policy.max_graves.unwrap_or(8).clamp(1, 16)
+    } else {
+        0
+    }
+}
+
+#[derive(Default, serde::Deserialize)]
+#[serde(default, deny_unknown_fields)]
+struct ClanPolicy {
+    enabled: Option<bool>,
+    max_members: Option<usize>,
+}
+pub(super) fn clan_limit() -> usize {
+    let path = horizon_client::logging::player_dir().join("multiplayer.toml");
+    let policy = match std::fs::read_to_string(path) {
+        Ok(s) => match toml::from_str::<Modules>(&s) {
+            Ok(m) => m.clans,
+            Err(_) => return 0,
+        },
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => ClanPolicy::default(),
+        Err(_) => return 0,
+    };
+    if policy.enabled.unwrap_or(true) {
+        policy.max_members.unwrap_or(20).clamp(2, 64)
     } else {
         0
     }

@@ -10,6 +10,8 @@ struct State {
     muted: bool,
     volume: u16,
     menu: Option<crate::travel::Menu>,
+    roster: bool,
+    clan: bool,
     land: bool,
     release: Option<(i32, i32, std::time::Instant)>,
     permission: usize,
@@ -21,6 +23,7 @@ struct State {
 pub enum Action {
     Settings,
     Command(String),
+    Draft(&'static str),
     Mute(u128, bool),
     Volume(u128, u16),
 }
@@ -30,6 +33,8 @@ static STATE: Mutex<State> = Mutex::new(State {
     muted: false,
     volume: 100,
     menu: None,
+    roster: false,
+    clan: false,
     land: false,
     release: None,
     permission: 0,
@@ -59,6 +64,9 @@ pub fn receive(data: &[u8]) {
         {
             s.release = None;
         }
+        if m.clan.is_none() {
+            s.clan = false;
+        }
         s.menu = Some(m);
     }
 }
@@ -66,6 +74,7 @@ pub fn take() -> Option<Action> {
     STATE.lock().unwrap().pending.take()
 }
 pub fn reset() {
+    set_group(0);
     *STATE.lock().unwrap() = State::default();
 }
 pub fn update(mut players: Vec<(u128, String)>, config: &super::Config) {
@@ -215,8 +224,19 @@ impl State {
         }
     }
     fn act(&mut self, row: usize, act: Act) {
+        if self.clan {
+            return self.clan_act(row, act);
+        }
         if self.land {
             return self.land_act(row, act);
+        }
+        if row == 5
+            && self.menu.as_ref().is_some_and(|m| m.clan.is_some())
+            && matches!(act, Act::Press | Act::PressBack)
+        {
+            self.roster = false;
+            self.clan = true;
+            return;
         }
         if row == 1
             && self.menu.as_ref().is_some_and(|m| m.land.is_some())
@@ -317,6 +337,12 @@ impl Page for Panel {
     }
     fn rows(&self, rows: &mut Vec<Row>) {
         let s = STATE.lock().unwrap();
+        if s.clan
+            && let Some(v) = s.menu.as_ref().and_then(|m| m.clan.as_ref())
+        {
+            s.clan_rows(rows, v);
+            return;
+        }
         rows.push(Row::button("horizon.voice.menu.title"));
         if let Some(m) = s.menu.as_ref()
             && let Some(l) = m.land.as_ref()
@@ -355,6 +381,10 @@ impl Page for Panel {
             rows.extend([Row::Space(0), Row::Space(0), Row::Space(0)]);
         }
         let Some(m) = &s.menu else { return };
+        if m.clan.is_some() {
+            rows.pop();
+            rows.push(Row::button("horizon.clan.title"));
+        }
         if m.travel {
             rows.push(Row::button("horizon.mp.tpa").active(s.selected.is_some()));
             rows.push(Row::Heading("horizon.mp.travel"));
@@ -576,9 +606,251 @@ mod grave_tests {
         state.act(20, Act::Press);
         assert!(state.pending.is_none());
         state.act(21, Act::Press);
-        assert_eq!(state.pending.take(), Some(Action::Command("/graves".into())));
+        assert_eq!(
+            state.pending.take(),
+            Some(Action::Command("/graves".into()))
+        );
         state.menu.as_mut().unwrap().grave.as_mut().unwrap().near = true;
         state.act(20, Act::Press);
-        assert_eq!(state.pending.take(), Some(Action::Command("/recover".into())));
+        assert_eq!(
+            state.pending.take(),
+            Some(Action::Command("/recover".into()))
+        );
+    }
+}
+
+static VOICE_GROUP: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+pub fn voice_group() -> u64 {
+    VOICE_GROUP.load(std::sync::atomic::Ordering::Relaxed)
+}
+fn set_group(id: u64) {
+    VOICE_GROUP.store(id, std::sync::atomic::Ordering::Relaxed)
+}
+impl State {
+    fn clan_rows(&self, rows: &mut Vec<Row>, v: &crate::clans::View) {
+        if self.roster && v.id != 0 {
+            rows.push(Row::button("horizon.clan.return"));
+            rows.push(Row::Heading("horizon.clan.allies"));
+            rows.push(Row::button("horizon.clan.ally").half().active(v.rank == 3));
+            rows.push(
+                Row::button("horizon.clan.unally")
+                    .half()
+                    .active(v.rank == 3),
+            );
+            for name in &v.allies {
+                rows.push(Row::Note(name.clone()));
+            }
+            if !v.offers.is_empty() {
+                rows.push(Row::Heading("horizon.clan.pending"));
+                for name in &v.offers {
+                    rows.push(Row::Note(name.clone()));
+                }
+            }
+            rows.push(Row::Heading("horizon.clan.members"));
+            for (name, rank) in &v.roster {
+                rows.push(Row::Note(format!(
+                    "{}  {}",
+                    match rank {
+                        3 => "★★",
+                        2 => "★",
+                        _ => "·",
+                    },
+                    name
+                )));
+            }
+            return;
+        }
+        rows.push(Row::button("horizon.land.return"));
+        rows.push(Row::Heading("horizon.clan.title"));
+        if v.id == 0 {
+            rows.push(Row::button("horizon.clan.create"));
+            if let Some(name) = &v.invite {
+                rows.push(Row::Note(name.clone()));
+                rows.push(Row::button("horizon.mp.accept").half());
+                rows.push(Row::button("horizon.mp.deny").half());
+            } else {
+                rows.extend((0..3).map(|_| Row::Space(0)));
+            }
+        } else {
+            rows.push(Row::Note(format!("{} · {}/{}", v.name, v.count, v.limit)));
+            rows.push(Row::Heading(match v.rank {
+                3 => "horizon.clan.leader",
+                2 => "horizon.clan.officer",
+                _ => "horizon.clan.member",
+            }));
+            rows.push(Row::button("horizon.clan.info").half());
+            rows.push(
+                Row::button("horizon.clan.banner")
+                    .half()
+                    .active(v.rank == 3),
+            );
+        }
+        if v.id != 0 || voice_group() != 0 {
+            rows.push(Row::Toggle {
+                label: "horizon.clan.voice",
+                on: voice_group() != 0,
+            });
+        } else {
+            rows.push(Row::Space(0));
+        }
+        if v.id != 0 {
+            if v.owner {
+                rows.push(Row::Toggle {
+                    label: "horizon.clan.share",
+                    on: v.shared,
+                });
+            } else {
+                rows.push(Row::Space(0));
+            }
+            let player = self.players.iter().find(|p| Some(p.0) == self.selected);
+            rows.push(Row::Cycle {
+                label: "horizon.mp.player",
+                value: Label::Value(player.map_or("—", |p| p.1.as_str()).into()),
+            });
+            rows.push(Row::button("horizon.clan.invite").active(v.rank >= 2 && player.is_some()));
+            rows.push(
+                Row::button("horizon.clan.promote")
+                    .half()
+                    .active(v.rank == 3 && player.is_some()),
+            );
+            rows.push(
+                Row::button("horizon.clan.demote")
+                    .half()
+                    .active(v.rank == 3 && player.is_some()),
+            );
+            rows.push(Row::button("horizon.clan.chat"));
+            if let Some(b) = &v.banner {
+                rows.push(Row::Note(b.clone()));
+            }
+        }
+        if let Some(m) = &self.menu
+            && !m.message.is_empty()
+        {
+            rows.push(Row::Note(m.message.clone()));
+        }
+    }
+    fn clan_act(&mut self, row: usize, act: Act) {
+        if !matches!(act, Act::Press | Act::PressBack) {
+            return;
+        }
+        if self.roster
+            && self
+                .menu
+                .as_ref()
+                .and_then(|m| m.clan.as_ref())
+                .is_some_and(|v| v.id != 0)
+        {
+            if row == 0 {
+                self.roster = false;
+            }
+            if matches!(row, 2 | 3)
+                && self
+                    .menu
+                    .as_ref()
+                    .and_then(|m| m.clan.as_ref())
+                    .is_some_and(|v| v.rank == 3)
+            {
+                self.pending = Some(Action::Draft(if row == 2 {
+                    "/clan ally "
+                } else {
+                    "/clan unally "
+                }));
+            }
+            return;
+        }
+        if row == 0 {
+            self.clan = false;
+            return;
+        }
+        let Some(v) = self.menu.as_ref().and_then(|m| m.clan.as_ref()) else {
+            return;
+        };
+        let cmd = match row {
+            2 if v.id == 0 => {
+                self.pending = Some(Action::Draft("/clan create "));
+                return;
+            }
+            12 if v.id != 0 => {
+                self.pending = Some(Action::Draft("/cc "));
+                return;
+            }
+            4 | 5 if v.id == 0 => v
+                .invite
+                .as_ref()
+                .map(|s| format!("/clan {} {s}", if row == 4 { "accept" } else { "deny" })),
+            4 => {
+                self.roster = true;
+                None
+            }
+            5 if v.rank == 3 => Some("/clan banner".into()),
+            6 => {
+                set_group(if voice_group() == 0 { v.id } else { 0 });
+                None
+            }
+            7 if v.owner && v.id != 0 => Some(format!(
+                "/clan share {}",
+                if v.shared { "off" } else { "on" }
+            )),
+            8 if !self.players.is_empty() => {
+                let n = self.players.len();
+                let i = self
+                    .players
+                    .iter()
+                    .position(|p| Some(p.0) == self.selected)
+                    .unwrap_or(0);
+                self.selected =
+                    Some(self.players[(i + if act == Act::Press { 1 } else { n - 1 }) % n].0);
+                None
+            }
+            9..=11 if v.rank >= 2 && (row == 9 || v.rank == 3) => self
+                .players
+                .iter()
+                .find(|p| Some(p.0) == self.selected && crate::travel::valid_name(&p.1))
+                .map(|p| format!("/clan {} {}", ["invite", "promote", "demote"][row - 9], p.1)),
+            _ => None,
+        };
+        if let Some(c) = cmd {
+            self.pending = Some(Action::Command(c));
+        }
+    }
+}
+
+#[cfg(test)]
+mod clan_tests {
+    use super::*;
+    #[test]
+    fn menu_rank_and_group_guard_the_actions() {
+        let mut s = State {
+            menu: Some(crate::travel::Menu {
+                clan: Some(crate::clans::View {
+                    id: 3,
+                    name: "Mina".into(),
+                    rank: 1,
+                    ..Default::default()
+                }),
+                ..Default::default()
+            }),
+            players: vec![(2, "Leo".into())],
+            selected: Some(2),
+            ..Default::default()
+        };
+        s.act(5, Act::Press);
+        assert!(s.clan);
+        for row in [7, 9, 10, 11] {
+            s.act(row, Act::Press);
+            assert!(s.pending.is_none());
+        }
+        s.act(12, Act::Press);
+        assert_eq!(s.pending.take(), Some(Action::Draft("/cc ")));
+        s.menu.as_mut().unwrap().clan.as_mut().unwrap().rank = 3;
+        s.act(9, Act::Press);
+        assert_eq!(
+            s.pending.take(),
+            Some(Action::Command("/clan invite Leo".into()))
+        );
+        s.act(4, Act::Press);
+        assert!(s.roster);
+        s.act(2, Act::Press);
+        assert_eq!(s.pending.take(), Some(Action::Draft("/clan ally ")));
     }
 }
