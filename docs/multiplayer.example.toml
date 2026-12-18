@@ -18,3 +18,8 @@ cooldown = 60
 enabled = true
 # Cupo por jugador, sumando las dimensiones de este mundo (1 a 256).
 max_chunks = 16
+
+[graves]
+enabled = true
+# Máximo de tumbas pendientes por jugador (1 a 16).
+max_graves = 8

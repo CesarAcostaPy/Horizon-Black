@@ -30,7 +30,16 @@ pub struct Land {
     pub limit: usize,
 }
 #[derive(Default, Clone, Serialize, Deserialize)]
+pub struct Grave {
+    pub dim: String,
+    pub pos: [i32; 3],
+    pub stacks: usize,
+    pub near: bool,
+}
+#[derive(Default, Clone, Serialize, Deserialize)]
 pub struct Menu {
+    #[serde(default)]
+    pub grave: Option<Grave>,
     #[serde(default)]
     pub land: Option<Land>,
     pub homes: Vec<String>,
@@ -46,6 +55,16 @@ impl Menu {
             return None;
         }
         let m: Self = serde_json::from_slice(data).ok()?;
+        if m.grave.as_ref().is_some_and(|g| {
+            g.dim.len() > 64
+                || !g
+                    .dim
+                    .bytes()
+                    .all(|c| c.is_ascii_alphanumeric() || b":_-./".contains(&c))
+                || !(1..=64).contains(&g.stacks)
+        }) {
+            return None;
+        }
         (m.land.as_ref().is_none_or(|l| {
             l.limit <= 256
                 && l.owner

@@ -247,6 +247,8 @@ impl State {
                     .requester
                     .as_ref()
                     .map(|n| format!("/{} {n}", if row == 11 { "tpaccept" } else { "tpdeny" })),
+                20 if m.grave.as_ref().is_some_and(|g| g.near) => Some("/recover".into()),
+                21 if m.grave.is_some() => Some("/graves".into()),
                 14 if m.limit > 0 && !m.homes.is_empty() => {
                     let n = m.homes.len();
                     self.index = (self.index + if act == Act::Press { 1 } else { n - 1 }) % n;
@@ -396,6 +398,22 @@ impl Page for Panel {
                 .active(h.is_some()),
             );
             rows.push(Row::button("horizon.mp.save").active(m.homes.len() < m.limit));
+        } else if m.grave.is_some() {
+            rows.extend((0..5).map(|_| Row::Space(0)));
+        }
+        if let Some(g) = &m.grave {
+            let [x, y, z] = g.pos;
+            rows.push(Row::Heading("horizon.graves.title"));
+            rows.push(Row::Note(format!(
+                "{} · {x}, {y}, {z} · ×{}",
+                g.dim.strip_prefix("minecraft:").unwrap_or(&g.dim),
+                g.stacks
+            )));
+            rows.push(Row::button("horizon.graves.recover").half().active(g.near));
+            rows.push(Row::button("horizon.graves.list").half());
+            if !g.near {
+                rows.push(Row::Heading("horizon.graves.hint"));
+            }
         }
         if !m.message.is_empty() {
             rows.push(Row::Note(m.message.clone()));
@@ -533,5 +551,34 @@ mod claim_tests {
             s.pending.take(),
             Some(Action::Command("/untrust Alex".into()))
         );
+    }
+}
+
+#[cfg(test)]
+mod grave_tests {
+    use super::*;
+    use crate::travel::{Grave, Menu};
+
+    #[test]
+    fn grave_actions_follow_server_range_and_availability() {
+        let mut state = State::default();
+        state.act(20, Act::Press);
+        assert!(state.pending.is_none());
+        state.menu = Some(Menu {
+            grave: Some(Grave {
+                dim: "minecraft:overworld".into(),
+                pos: [1, 64, 2],
+                stacks: 1,
+                near: false,
+            }),
+            ..Default::default()
+        });
+        state.act(20, Act::Press);
+        assert!(state.pending.is_none());
+        state.act(21, Act::Press);
+        assert_eq!(state.pending.take(), Some(Action::Command("/graves".into())));
+        state.menu.as_mut().unwrap().grave.as_mut().unwrap().near = true;
+        state.act(20, Act::Press);
+        assert_eq!(state.pending.take(), Some(Action::Command("/recover".into())));
     }
 }

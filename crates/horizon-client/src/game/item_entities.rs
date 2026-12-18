@@ -684,6 +684,10 @@ impl Game<'_> {
         };
         self.native_loot_drops(&context, &mut stacks);
         stacks.retain(|stack| stack.count > 0 && &*stack.item != "minecraft:air");
+        #[cfg(feature = "horizon-extras")]
+        if self.store_grave(who.0, at, &stacks) {
+            return;
+        }
         // `Inventory.dropAll` scatters every stack from `this.random`, the
         // dying player's own, never the level's.
         let mut r = random_source::entity();

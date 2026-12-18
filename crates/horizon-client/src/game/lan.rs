@@ -1389,6 +1389,7 @@ impl Game<'_> {
     ) -> Result<()> {
         #[cfg(feature = "horizon-extras")]
         {
+            self.travel.grave_limit = super::multiplayer::grave_limit();
             self.claims = horizon_friends::claims::Registry::load(&self.world_root, super::multiplayer::claim_limit())?;
         }
         let mut sync = sync_data(&self.options.resources, &self.pack_files())?;

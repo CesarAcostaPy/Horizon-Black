@@ -1,6 +1,7 @@
 #[derive(Default, serde::Deserialize)]
 #[serde(default, deny_unknown_fields)]
 struct Modules {
+    graves: GravePolicy,
     claims: ClaimPolicy,
     voice: VoicePolicy,
     homes: Homes,
@@ -81,6 +82,29 @@ pub(super) fn claim_limit() -> usize {
         .claims;
     if config.enabled.unwrap_or(true) {
         config.max_chunks.unwrap_or(16).clamp(1, 256)
+    } else {
+        0
+    }
+}
+
+#[derive(Default, serde::Deserialize)]
+#[serde(default, deny_unknown_fields)]
+struct GravePolicy {
+    enabled: Option<bool>,
+    max_graves: Option<usize>,
+}
+pub(super) fn grave_limit() -> usize {
+    let path = horizon_client::logging::player_dir().join("multiplayer.toml");
+    let policy = match std::fs::read_to_string(path) {
+        Ok(s) => match toml::from_str::<Modules>(&s) {
+            Ok(m) => m.graves,
+            Err(_) => return 0,
+        },
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => GravePolicy::default(),
+        Err(_) => return 0,
+    };
+    if policy.enabled.unwrap_or(true) {
+        policy.max_graves.unwrap_or(8).clamp(1, 16)
     } else {
         0
     }

@@ -78,5 +78,9 @@
   "horizon.land.all": "Todos",
   "horizon.land.grant": "Aplicar",
   "horizon.land.revoke": "Retirar todos",
-  "horizon.land.list": "Ver miembros en el chat"
+  "horizon.land.list": "Ver miembros en el chat",
+  "horizon.graves.title": "Tumba más cercana",
+  "horizon.graves.recover": "Recuperar",
+  "horizon.graves.list": "Ver todas en el chat",
+  "horizon.graves.hint": "Acércate a 4 bloques para recuperar tus objetos"
 }

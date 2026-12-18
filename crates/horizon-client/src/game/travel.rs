@@ -25,9 +25,11 @@ pub(super) struct Travel {
     queries: HashMap<User, Instant>,
     clients: std::collections::HashSet<User>,
     pub query: Option<Instant>,
+    pub grave_limit: usize,
+    pub grave_notice: Option<String>,
 }
 
-fn tell(host: &LanHost, c: u32, s: &str) {
+pub(super) fn tell(host: &LanHost, c: u32, s: &str) {
     if let Some(g) = host.hub.guest(c) {
         g.send(&play::Clientbound::SystemChat(play::SystemChat {
             content: component_nbt(&Text::literal(s.to_owned()).component()),
@@ -80,6 +82,17 @@ impl Game<'_> {
             message: msg.to_owned(),
             ..Default::default()
         };
+        if let Some(site) =
+            horizon_client::lan::graves::nearest(g.saved.as_ref(), &g.dimension, g.position)
+        {
+            m.grave = Some(travel::Grave {
+                near: site.distance2(&g.dimension, g.position)
+                    <= horizon_client::lan::graves::REACH.powi(2),
+                dim: site.dim,
+                pos: site.pos,
+                stacks: site.stacks,
+            });
+        }
         if self.claims.limit > 0 && g.placed && g.loaded {
             let pos = g.position.map(|v| v.floor() as i32);
             let (x, z) = horizon_friends::claims::chunk(pos);
@@ -298,6 +311,7 @@ impl Game<'_> {
             .cleanup
             .is_none_or(|t| t.elapsed().as_secs() >= 1)
         {
+            self.grave_particles(host);
             self.travel.cleanup = Some(Instant::now());
             let live = |u: &User| host.hub.guest(u.0).is_some_and(|g| g.uuid == u.1);
             self.travel

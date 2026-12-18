@@ -65,3 +65,21 @@ La protección cubre acciones directas sobre bloques, accesos a contenedores y m
 2. Concede solo containers y prueba abrir un cofre con la mano vacía, romperlo y usar una palanca. Revoca el permiso mientras el cofre está abierto.
 3. Comprueba los límites con un cofre doble, agua y pistones que crucen la frontera. Prueba también dos terrenos contiguos del mismo dueño.
 4. Reinicia, comprueba dueño y permisos, libera el terreno y confirma que vuelve a quedar disponible.
+
+## Tumbas privadas
+
+Al morir, el servidor guarda los objetos que normalmente caerían al suelo en una tumba personal. Nadie más puede recogerlos con los comandos de tumbas. El mundo conserva sus bloques y la experiencia sigue las reglas habituales del juego.
+
+1. Tras reaparecer, abre **Esc → Multijugador**. La sección de tumbas muestra dimensión, coordenadas y número de pilas de la tumba más cercana. Si todas están en otras dimensiones, muestra la más reciente.
+2. Usa **Ver todas en el chat** o escribe **/graves** para consultar todos los lugares pendientes.
+3. Vuelve a la misma dimensión y busca las partículas azules que solo tú ves a menos de 24 bloques. A un máximo de cuatro bloques del centro de la tumba, cierra cualquier contenedor y pulsa **Recuperar** o escribe **/recover**.
+4. Cada pila ocupa una ranura vacía del inventario. La armadura y la mano secundaria se recuperan como objetos. Si falta espacio, libera ranuras y repite el proceso. La tumba desaparece cuando queda vacía.
+
+Las tumbas se guardan en los datos del jugador con su inventario. Conserva las copias de seguridad del mundo y de los jugadores juntas. No hay vencimiento automático. Si la muerte ocurre fuera de los límites verticales, la coordenada Y se ajusta al interior del mundo. El terreno y los peligros del lugar siguen presentes.
+
+### Reglas y ajustes
+
+- Con keepInventory activo no se crean tumbas. Se respetan el modo espectador y la maldición de desaparición. En extremo se mantienen las caídas habituales.
+- En multiplayer.toml, [graves] admite enabled y max_graves. El límite predeterminado es 8 y el intervalo es de 1 a 16. Reinicia el servidor o vuelve a abrir el mundo para aplicar los cambios.
+- Desactivar la creación permite recuperar las tumbas existentes. Si se alcanza el límite o el servidor no puede conservar fielmente una pila, todo el botín de esa muerte cae al suelo como de costumbre.
+- Para probarlo en un mundo de ensayo, usa dos perfiles. Muere con una herramienta encantada, comprueba que el segundo jugador no puede recogerla, reinicia el servidor y vuelve con una sola ranura libre. Recoge el resto en una segunda visita y comprueba que repetir /recover no entrega objetos adicionales.

@@ -652,6 +652,34 @@ mod tests {
     use horizon_protocol::packets::configuration::ClientInformation;
     use std::sync::{Arc, atomic::AtomicI32, mpsc};
 
+    #[test]
+    fn grave_survives_player_save_alongside_inventory() {
+        use crate::lan::graves;
+        use horizon_world::nbt::{Limits, read_network, write_network};
+        let mut g = guest();
+        let mut tool = ItemStack::new("minecraft:diamond_pickaxe", 1);
+        tool.damage = 13;
+        tool.enchant("minecraft:unbreaking", 3);
+        let dim = "minecraft:overworld";
+        assert!(graves::deposit(
+            &mut g.saved, dim, [1, 65, 1], std::slice::from_ref(&tool), 8,
+        ));
+        let bytes = write_network(&player_tag(&g), Limits::saved()).unwrap();
+        let (tag, _) = read_network(&bytes, Limits::saved()).unwrap();
+        let mut level = Level::default();
+        level.read_player(&tag);
+        level.player_extra = Some(tag);
+        let mut back = guest();
+        apply(&mut back, &level);
+        assert_eq!(
+            graves::recover(&mut back.saved, &mut back.inventory, dim, [1., 65., 1.]),
+            Ok((1, 0))
+        );
+        assert_eq!(back.inventory[0], Some(tool));
+        let (tag, _) = round_trip(&back);
+        assert!(graves::sites(Some(&tag)).is_empty());
+    }
+
     fn guest() -> Guest {
         let (tx, _rx) = mpsc::channel();
         Guest::new(

@@ -78,5 +78,9 @@
   "horizon.land.all": "All",
   "horizon.land.grant": "Apply",
   "horizon.land.revoke": "Revoke all",
-  "horizon.land.list": "List members in chat"
+  "horizon.land.list": "List members in chat",
+  "horizon.graves.title": "Nearest grave",
+  "horizon.graves.recover": "Recover",
+  "horizon.graves.list": "List in chat",
+  "horizon.graves.hint": "Get within 4 blocks to recover your items"
 }

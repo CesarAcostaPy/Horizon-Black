@@ -3431,6 +3431,8 @@ impl Game<'_> {
             return;
         }
         #[cfg(feature = "horizon-extras")]
+        if self.grave_command(host, conn, command) { return; }
+        #[cfg(feature = "horizon-extras")]
         if self.claim_command(host, conn, command) { return; }
         #[cfg(feature = "horizon-extras")]
         if self.travel_command(host, conn, command) { return; }
@@ -4361,6 +4363,11 @@ impl Game<'_> {
                     game.award_stat("killed_by", kind, 1);
                 }
             });
+            #[cfg(feature = "horizon-extras")]
+            if let Some(notice) = self.travel.grave_notice.take() {
+                super::travel::tell(host, conn, &notice);
+                self.travel_menu(host, conn, false, &notice);
+            }
             // The experience the catalyst took does not drop (`Player.
             // skipDropExperience`), and `dropAllDeathLoot` drops it before the rose.
             if !consumed {

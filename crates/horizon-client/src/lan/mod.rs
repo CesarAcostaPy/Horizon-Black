@@ -34,6 +34,7 @@ pub mod import;
 mod io_pool;
 pub mod menu;
 pub mod playerdata;
+pub mod graves;
 pub mod prediction;
 pub mod recipes;
 mod registry_names;

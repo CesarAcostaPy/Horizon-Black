@@ -169,6 +169,8 @@ mod setblock_order_tests;
 #[cfg(feature = "horizon-extras")]
 mod multiplayer;
 #[cfg(feature = "horizon-extras")]
+mod graves;
+#[cfg(feature = "horizon-extras")]
 mod claims;
 #[cfg(feature = "horizon-extras")]
 mod travel;
