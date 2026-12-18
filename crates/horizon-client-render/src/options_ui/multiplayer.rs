@@ -52,6 +52,48 @@ impl Hub {
         let Entry::Heading(hint) = rows.get(2)? else {
             return None;
         };
+        if rows.len() == 3
+            && matches!(
+                rows[1],
+                Entry::Button {
+                    label: "horizon.mp.audio",
+                    ..
+                }
+            )
+        {
+            let width = (w - 16.).min(310.).floor();
+            let height = 133.;
+            let x = ((w - width) / 2.).floor();
+            let y = ((h - height) / 2.).floor();
+            let mut voice = button(
+                x + 8.,
+                y + 25.,
+                width - 16.,
+                generic("horizon.voice.menu.enabled", on_off(*on)),
+                Act::PageRow(id, 0),
+            );
+            voice.h = 38.;
+            let mut audio = button(
+                x + 8.,
+                y + 69.,
+                width - 16.,
+                tr("horizon.mp.audio"),
+                Act::PageRow(id, 1),
+            );
+            audio.row = 1;
+            audio.h = 30.;
+            let done = button(x + width - 96., y + 105., 88., tr("gui.done"), Act::Done);
+            return Some(Self {
+                widgets: vec![voice, audio, done],
+                x,
+                y,
+                width,
+                height,
+                voice: *on,
+                hint: tr(hint),
+                notice: Text::empty(),
+            });
+        }
         let width = (w - 16.).min(420.).floor();
         let height = (h - 10.).min(282.).floor();
         let x = ((w - width) / 2.).floor();
@@ -306,6 +348,10 @@ mod tests {
         }
         rows.push(Entry::button("horizon.graves.title"));
         for (w, h) in [(300., 222.), (320., 240.), (480., 270.), (960., 540.)] {
+            let compact = Hub::from_rows(2, w, h, &rows[..3]).unwrap();
+            assert_eq!(compact.widgets.len(), 3);
+            assert!(compact.widgets[0].y + compact.widgets[0].h < compact.widgets[1].y);
+            assert!(compact.widgets[1].y + compact.widgets[1].h < compact.widgets[2].y);
             let hub = Hub::from_rows(2, w, h, &rows).unwrap();
             assert_eq!(hub.widgets.len(), 10);
             assert!(matches!(

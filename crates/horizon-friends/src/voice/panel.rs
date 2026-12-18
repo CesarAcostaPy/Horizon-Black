@@ -1,6 +1,8 @@
 use horizon_platform::pages::{Act, Label, Page, Place, Row};
 use std::sync::Mutex;
 pub const ID: &str = "horizon.multiplayer";
+// Keep the server modules available while the pause menu is limited to audio.
+const VOICE_ONLY: bool = true;
 pub struct Panel;
 pub static PANEL: Panel = Panel;
 #[derive(Default, Copy, Clone, PartialEq)]
@@ -451,6 +453,9 @@ impl Page for Panel {
                 });
                 rows.push(Row::button("horizon.mp.audio"));
                 rows.push(Row::Heading(s.hint));
+                if VOICE_ONLY {
+                    return;
+                }
                 rows.push(Row::Heading("horizon.mp.social"));
                 rows.push(Row::button("horizon.mp.players").half());
                 rows.push(
@@ -595,7 +600,9 @@ impl Page for Panel {
         }
     }
     fn act(&self, row: usize, act: Act) {
-        STATE.lock().unwrap().navigate(row, act);
+        if !VOICE_ONLY || row < 2 {
+            STATE.lock().unwrap().navigate(row, act);
+        }
     }
 }
 #[cfg(test)]
