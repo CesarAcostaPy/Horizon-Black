@@ -2413,15 +2413,16 @@ impl Game<'_> {
                     return;
                 }
                 #[cfg(feature = "horizon-extras")]
-                let plot = self.prepare_plot(host, gi, p.pos, hit.beside(), p.hand == 1);
+                let plot = self.prepare_plot(host, gi, p.pos, p.hand == 1);
                 #[cfg(feature = "horizon-extras")]
-                let denied = match &plot {
+                let denied = match plot {
                     Err(msg) => {
                         super::travel::tell(host,conn,msg);
                         host.hub.send_inventory(gi);
                         true
                     }
-                    Ok(_) => self.claim_interaction(host, gi, p.pos, hit.beside(), p.hand == 1, false),
+                    Ok(Some((_,serial))) => {self.finish_plot(host,gi,p.pos,serial,p.hand==1);true}
+                    Ok(None) => self.claim_interaction(host, gi, p.pos, hit.beside(), p.hand == 1, false),
                 };
                 #[cfg(not(feature = "horizon-extras"))]
                 let denied = false;
@@ -2465,10 +2466,6 @@ impl Game<'_> {
                         let echo = g.swings_started != swings && g.predicted_swings == predicted;
                         (echo, consumed, attempt)
                     });
-                    #[cfg(feature = "horizon-extras")]
-                    if let Ok(Some(next)) = plot && used.is_some_and(|u|u.1) {
-                        self.finish_plot(host,gi,hit.beside(),next,p.hand==1);
-                    }
                     let swung = used.map(|u| u.0);
                     self.lan_swing_back(host, conn, swung);
                     self.guest_use_sounds(host, conn, logged, heard);

@@ -109,13 +109,13 @@ impl Registry {
             return Err("Primero marca la isla.");
         }
         if starter && self.received(id) {
-            return Err("Ya recibiste el bloque inicial.");
+            return Err("Ya recibiste el palo inicial.");
         }
         let serial = self
             .island
             .serial
             .checked_add(1)
-            .ok_or("Límite de bloques alcanzado.")?;
+            .ok_or("Límite de palos alcanzado.")?;
         self.island.serial = serial;
         if starter {
             self.island.issued.insert(key(id));
@@ -140,21 +140,36 @@ impl Registry {
             .get(&chunk(pos))
             .map(|_| Rect::chunk(pos))
     }
-    pub fn redeem(
-        &mut self,
-        dim: &str,
-        pos: [i32; 3],
-        id: u128,
-        name: &str,
-        serial: i32,
-    ) -> Result<Rect, &'static str> {
-        let t = self
+    pub fn plot_side(&self, dim: &str, pos: [i32; 3]) -> Option<i32> {
+        if !self.inside(dim, pos) {
+            return None;
+        }
+        let r = self
             .island
+            .plots
+            .iter()
+            .find(|p| p.area.contains(pos))?
+            .area;
+        Some(r.end_x - r.x + 1)
+    }
+    pub fn ticket_side(&self, id: u128, serial: i32) -> Option<i32> {
+        self.island
             .tickets
             .get(&serial)
             .filter(|t| t.owner == key(id))
-            .ok_or("Bloque ya usado o asignado a otro jugador.")?;
-        let r = Rect::square(pos, t.side);
+            .map(|t| t.side)
+    }
+    pub fn preview(
+        &self,
+        dim: &str,
+        pos: [i32; 3],
+        id: u128,
+        serial: i32,
+    ) -> Result<Rect, &'static str> {
+        let side = self
+            .ticket_side(id, serial)
+            .ok_or("Palo ya usado o asignado a otro jugador.")?;
+        let r = Rect::square(pos, side);
         if !self.zone().is_some_and(|(d, z)| dim == d && z.covers(r)) {
             return Err("La parcela entera debe quedar dentro de la isla.");
         }
@@ -170,6 +185,17 @@ impl Registry {
         {
             return Err("La parcela se cruza con un terreno protegido.");
         }
+        Ok(r)
+    }
+    pub fn redeem(
+        &mut self,
+        dim: &str,
+        pos: [i32; 3],
+        id: u128,
+        name: &str,
+        serial: i32,
+    ) -> Result<Rect, &'static str> {
+        let r = self.preview(dim, pos, id, serial)?;
         self.island.plots.push(Plot {
             area: r,
             claim: Claim {
@@ -194,6 +220,28 @@ impl Registry {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn preview_and_refund_preserve_size_and_ownership() {
+        let mut r = Registry {
+            limit: 2,
+            ..Default::default()
+        };
+        r.set_zone("w", Rect::between([-100; 3], [100; 3])).unwrap();
+        let n = r.issue(1, 45, true).unwrap();
+        let area = r.preview("w", [0; 3], 1, n).unwrap();
+        assert_eq!(r.count(1), 0);
+        assert_eq!(r.redeem("w", [0; 3], 1, "a", n).unwrap(), area);
+        assert_eq!(r.ticket_side(1, n), None);
+        let side = r.plot_side("w", [1; 3]).unwrap();
+        assert_eq!(side, 45);
+        assert!(r.release("w", [1; 3], 2).is_err());
+        r.release("w", [1; 3], 1).unwrap();
+        let refund = r.issue(1, side, false).unwrap();
+        assert_ne!(refund, n);
+        assert_eq!(r.ticket_side(2, refund), None);
+        assert!(r.release("w", [1; 3], 1).is_err());
+        assert_eq!(r.redeem("w", [0; 3], 1, "a", refund).unwrap(), area);
+    }
     #[test]
     fn exact_bounds_one_use_and_permissions() {
         let mut r = Registry {

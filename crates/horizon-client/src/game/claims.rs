@@ -42,7 +42,7 @@ fn kind(name: &str) -> u8 {
         BUILD
     }
 }
-fn say(host: &LanHost, c: u32, line: &str, overlay: bool) {
+pub(super) fn say(host: &LanHost, c: u32, line: &str, overlay: bool) {
     if let Some(g) = host.hub.guest(c) {
         g.send(&C::SystemChat(play::SystemChat {
             content: component_nbt(&Text::literal(line.to_owned()).component()),
@@ -51,10 +51,13 @@ fn say(host: &LanHost, c: u32, line: &str, overlay: bool) {
     }
 }
 pub(super) fn outline(host: &LanHost, c: u32, [_, y, _]: [i32; 3], area: claims::Rect) {
+    preview_outline(host,c,[0,y,0],area,true)
+}
+pub(super) fn preview_outline(host:&LanHost,c:u32,[_,y,_]:[i32;3],area:claims::Rect,valid:bool){
     let Some(g) = host.hub.guest(c) else { return };
     let Some(id) = host
         .hub
-        .registry_id("minecraft:particle_type", "minecraft:happy_villager")
+        .registry_id("minecraft:particle_type", if valid {"minecraft:happy_villager"}else{"minecraft:angry_villager"})
     else {
         return;
     };
@@ -143,7 +146,7 @@ impl Game<'_> {
         }
         denied
     }
-    pub(super) fn claim_command(&mut self, host: &LanHost, c: u32, command: &str) -> bool {
+    pub(super) fn claim_command(&mut self, host: &mut LanHost, c: u32, command: &str) -> bool {
         let mut words = command.trim_start_matches('/').split_whitespace();
         let Some(cmd) = words.next() else {
             return false;
@@ -162,10 +165,11 @@ impl Game<'_> {
         let Some(g) = host.hub.guest(c) else {
             return true;
         };
-        let dim = &g.dimension;
         let pos = g.position.map(|v| v.floor() as i32);
         let (x, z) = claims::chunk(pos);
         let result = (|| -> Result<String, &'static str> {
+            let g=host.hub.guest(c).ok_or("Jugador desconectado.")?;
+            let dim=&g.dimension;
             if !g.loaded
                 || !g.placed
                 || g.dead
@@ -232,7 +236,13 @@ impl Game<'_> {
                     if args != [x.to_string(), z.to_string()] {
                         return Ok(format!("Confirma con /unclaim {x} {z}"));
                     }
+                    let side=next.plot_side(dim,pos);
                     next.release(dim, pos, g.uuid)?;
+                    if let Some(n)=side {
+                        let i=host.hub.guests.iter().position(|p|p.conn==c).ok_or("Jugador desconectado.")?;
+                        self.give_plot(next,host,i,n,false)?;
+                        return Ok(format!("Parcela liberada. Recuperaste tu palo de {n} × {n}."));
+                    }
                     "Terreno liberado"
                 }
                 "trust" | "untrust" => {

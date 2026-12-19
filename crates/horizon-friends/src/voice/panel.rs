@@ -1486,7 +1486,7 @@ impl State {
                 let Some(name) = self.target_name(v) else {
                     return;
                 };
-                format!("/isla bloque {name} {n}")
+                format!("/isla palo {name} {n}")
             }
             9 => "/isla info".into(),
             _ => return,
@@ -1554,7 +1554,7 @@ mod plot_tests {
         s.navigate(8, Act::Press);
         assert_eq!(
             s.pending.take(),
-            Some(Action::Command("/isla bloque Sol 60".into()))
+            Some(Action::Command("/isla palo Sol 60".into()))
         );
         s.players.clear();
         s.navigate(8, Act::Press);

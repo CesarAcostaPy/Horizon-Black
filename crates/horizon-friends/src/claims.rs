@@ -88,7 +88,7 @@ impl Registry {
         name: &str,
     ) -> Result<(), &'static str> {
         if self.zone().is_some() {
-            return Err("Usa un bloque de parcela dentro de la isla.");
+            return Err("Usa un palo de parcela dentro de la isla.");
         }
         if self.get(dim, pos).is_some() {
             return Err("El terreno ya tiene dueño.");
