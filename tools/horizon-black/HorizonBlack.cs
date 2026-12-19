@@ -11,7 +11,7 @@ using System.Security.Cryptography;
 using System.Threading.Tasks;
 
 class HorizonBlack : Form {
-    const string VersionTag = "v0.1.0-beta.3";
+    const string VersionTag = "v0.1.0-beta.4";
     static readonly string Root = AppDomain.CurrentDomain.BaseDirectory;
     static readonly string Data = Path.Combine(Root,"Perfiles");
     static readonly string Settings = Path.Combine(Data,"preferencias.txt");
@@ -45,9 +45,36 @@ class HorizonBlack : Form {
     }
     void Error(string msg){MessageBox.Show(this,msg,"Horizon Black",MessageBoxButtons.OK,MessageBoxIcon.Information);}
     class Manifest { public string minecraft{get;set;} public int schema{get;set;} }
+    static readonly string[] Required={"horizon-resources.json","asset-index.json","attributes.json","block-behaviours.json","creative-inventory.json"};
+    static string MissingLocal(string path){
+        string version=Path.Combine("versions","26.3","26.3");
+        return String.Join(", ",new[]{version+".jar",version+".json","assets","libraries"}.Where(f=>
+            f=="assets"||f=="libraries" ? !Directory.Exists(Path.Combine(path,f)) : !File.Exists(Path.Combine(path,f))));
+    }
+    static string[] Candidates(){
+        return new[]{Path.Combine(Motor,"minecraft"),Environment.GetEnvironmentVariable("HORIZON_MINECRAFT_DIR"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),".minecraft"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),"horizon-launcher","minecraft")}
+            .Where(p=>!String.IsNullOrWhiteSpace(p)&&Directory.Exists(p)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+    }
+    static string FindLocal(){
+        return Candidates().FirstOrDefault(p=>MissingLocal(p)=="");
+    }
+    void Inspect(){
+        if(installing||busy)return;
+        RefreshFiles();
+        if(resources!=""){
+            phase.Text="Puedes jugar con los recursos locales sin iniciar sesión.";return;
+        }
+        if(FindLocal()!=null){
+            phase.Text="Minecraft 26.3 detectado. Pulsa Preparar para importar la instalación.";return;
+        }
+        var partial=Candidates().FirstOrDefault(p=>Directory.Exists(Path.Combine(p,"versions","26.3")));
+        phase.Text=partial==null?"Pulsa Preparar para descargar con Microsoft o importa una copia local.":"Instalación incompleta. Falta "+MissingLocal(partial);
+    }
     static bool Valid(string folder) {
         try {
-            if(String.IsNullOrWhiteSpace(folder))return false;
+            if(String.IsNullOrWhiteSpace(folder)||Required.Any(f=>!File.Exists(Path.Combine(folder,f))||new FileInfo(Path.Combine(folder,f)).Length==0))return false;
             var m=new JavaScriptSerializer().Deserialize<Manifest>(File.ReadAllText(Path.Combine(folder,"horizon-resources.json")));
             return m.minecraft=="26.3" && m.schema==7 && Directory.Exists(Path.Combine(folder,"assets")) && Directory.Exists(Path.Combine(folder,"data"));
         } catch { return false; }
@@ -99,13 +126,13 @@ class HorizonBlack : Form {
             using(var dlg=new FolderBrowserDialog{Description="Carpeta que contiene horizon-resources.json"}){
                 if(dlg.ShowDialog()!=DialogResult.OK)return;
                 if(!Valid(dlg.SelectedPath)){Error("Elige la carpeta preparada por Horizon para Java 26.3 (esquema 7).");return;}
-                resources=dlg.SelectedPath;SaveSettings();RefreshFiles();
+                resources=dlg.SelectedPath;SaveSettings();Inspect();
             }
         });
         importButton=ActionButton("Importar instalación",150,216,181,DownloadGame);
-        download=ActionButton("Descargar",339,216,153,DownloadGame);
+        download=ActionButton("Preparar",339,216,153,DownloadGame);
         download.ForeColor=Accent;
-        ActionButton("Detectar",500,216,110,delegate{RefreshFiles();});
+        ActionButton("Detectar",500,216,110,delegate{Inspect();});
         Caption("GitHub · repositorio público opcional (usuario/repositorio)",30,338,580);
         repo=Field(prefs.ElementAtOrDefault(3)??"",30,370,330);
         update=ActionButton("Buscar actualización",373,365,237,Check);
@@ -116,7 +143,7 @@ class HorizonBlack : Form {
         FormClosing+=delegate(object sender,FormClosingEventArgs e){if(installing){e.Cancel=true;Error("Espera a que termine la preparación.");}};
         AcceptButton=play;
         if(repo.Text.Length>0)Shown+=delegate{Check(null,EventArgs.Empty);};
-        RefreshFiles();
+        Inspect();
     }
     class AccountInfo {public bool owner{get;set;} public bool sign_in_configured{get;set;}}
     bool installing;
@@ -169,16 +196,27 @@ class HorizonBlack : Form {
         }
         try{
             string local=null;
+            if(sender==download){
+                Inspect();
+                if(resources!=""){
+                    var answer=MessageBox.Show(this,"Los recursos ya están disponibles. Puedes jugar sin iniciar sesión. ¿Quieres volver a prepararlos?","Horizon Black",MessageBoxButtons.YesNo);
+                    if(answer!=DialogResult.Yes)return;
+                }
+                local=FindLocal();
+                if(local!=null){
+                    var choice=MessageBox.Show(this,"Encontré una instalación local en "+local+". Pulsa Sí para importarla, No para descargar con Microsoft o Cancelar para salir.","Minecraft Java 26.3",MessageBoxButtons.YesNoCancel);
+                    if(choice==DialogResult.Cancel)return;
+                    if(choice==DialogResult.No)local=null;
+                }
+            }
             if(sender==importButton){
                 using(var dialog=new FolderBrowserDialog{Description="Elige la carpeta .minecraft con la versión Java 26.3 instalada",ShowNewFolderButton=false}){
                     string mc=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),".minecraft");
                     if(Directory.Exists(mc))dialog.SelectedPath=mc;
                     if(dialog.ShowDialog()!=DialogResult.OK)return;
                     local=dialog.SelectedPath;
-                    string prefix=Path.Combine(local,"versions","26.3","26.3");
-                    if(!File.Exists(prefix+".jar") || !File.Exists(prefix+".json") || !Directory.Exists(Path.Combine(local,"assets"))){
-                        Error("No se encontró Java 26.3 en esa carpeta. Elige la carpeta .minecraft completa. Si ya tienes horizon-resources.json, usa Recursos.");return;
-                    }
+                    string missing=MissingLocal(local);
+                    if(missing!=""){Error("Falta "+missing+". Elige la carpeta completa de Minecraft Java 26.3.");return;}
                 }
             }
             installing=true;download.Enabled=importButton.Enabled=false;play.Enabled=false;bar.Visible=true;
