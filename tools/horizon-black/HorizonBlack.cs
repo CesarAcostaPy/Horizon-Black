@@ -11,7 +11,7 @@ using System.Security.Cryptography;
 using System.Threading.Tasks;
 
 class HorizonBlack : Form {
-    const string VersionTag = "v0.1.0-beta.5";
+    const string VersionTag = "v0.1.0-beta.6";
     static readonly string Root = AppDomain.CurrentDomain.BaseDirectory;
     static readonly string Data = Path.Combine(Root,"Perfiles");
     static readonly string Settings = Path.Combine(Data,"preferencias.txt");
@@ -134,6 +134,7 @@ class HorizonBlack : Form {
         download=ActionButton("Preparar",250,216,106,DownloadGame);
         clean=ActionButton("Descarga limpia",363,216,151,DownloadGame);
         clean.ForeColor=Accent;
+        if(PendingHome()!=null)clean.Text="Reanudar";
         ActionButton("Detectar",521,216,89,delegate{Inspect();});
         Caption("GitHub · repositorio público opcional (usuario/repositorio)",30,338,580);
         repo=Field(prefs.ElementAtOrDefault(3)??"",30,370,330);
@@ -147,7 +148,17 @@ class HorizonBlack : Form {
         if(repo.Text.Length>0)Shown+=delegate{Check(null,EventArgs.Empty);};
         Inspect();
     }
-    class AccountInfo {public bool owner{get;set;} public bool sign_in_configured{get;set;}}
+    class PlayerAccount { public string name{get;set;} public bool selected{get;set;} }
+    class AccountInfo { public PlayerAccount[] accounts{get;set;}public bool owner{get;set;} public bool sign_in_configured{get;set;}}
+    static readonly string Pending=Path.Combine(Data,"pendiente.txt");
+    static string PendingHome(){
+        if(!File.Exists(Pending))return null;
+        var key=File.ReadAllText(Pending).Trim();
+        if(!Regex.IsMatch(key,@"^[0-9]{8}-[0-9]{6}-[a-f0-9]{6}$"))return null;
+        string path=Path.Combine(Root,"Descargas",key);
+        return File.Exists(Path.Combine(path,"versions",GameTag,".installed"))?path:null;
+    }
+    System.Threading.CancellationTokenSource transfer;
     bool installing;
     Button download,importButton,clean;
     Label phase;
@@ -211,15 +222,22 @@ class HorizonBlack : Form {
         }
     }
     async void DownloadGame(object sender,EventArgs args){
+        if(transfer!=null && sender==clean){clean.Enabled=false;transfer.Cancel();return;}
         if(installing||busy)return;
         if(!File.Exists(Horizon)||!File.Exists(Path.Combine(VersionDir,"horizon-prepare.exe"))){
             Error("Falta el motor de descarga. Extrae el ZIP completo antes de iniciar.");return;
         }
         try{
             bool fresh=sender==clean;
+            string pending=fresh?PendingHome():null;
+            if(pending!=null){
+                var resume=MessageBox.Show(this,"Hay una descarga pendiente. Pulsa Sí para continuar, No para iniciar otra o Cancelar para salir.","Horizon Black",MessageBoxButtons.YesNoCancel);
+                if(resume==DialogResult.Cancel)return;
+                if(resume==DialogResult.No)pending=null;
+            }
             string local=null, isolated=null;
-            if(fresh && MessageBox.Show(this,"Se descargará Minecraft Java 26.3 desde Mojang en una carpeta nueva. Se conservará tu instalación actual. Necesitas una cuenta con Minecraft Java. ¿Continuar?","Descarga limpia",MessageBoxButtons.YesNo)!=DialogResult.Yes)return;
-            if(sender==download){
+            if(fresh && pending==null && MessageBox.Show(this,"Se descargará Minecraft Java 26.3 desde Mojang en una carpeta nueva. Se conservará tu instalación actual. Necesitas una cuenta con Minecraft Java. ¿Continuar?","Descarga limpia",MessageBoxButtons.YesNo)!=DialogResult.Yes)return;
+            if(sender==download && !File.Exists(Path.Combine(Motor,"black.pending"))){
                 Inspect();
                 if(resources!=""){
                     var answer=MessageBox.Show(this,"Los recursos ya están disponibles. Puedes jugar sin iniciar sesión. ¿Quieres volver a prepararlos?","Horizon Black",MessageBoxButtons.YesNo);
@@ -246,24 +264,46 @@ class HorizonBlack : Form {
             SaveSettings();
             if(fresh){
                 phase.Text="Preparando una carpeta vacía para la descarga…";
-                isolated=await Task.Run(()=>CleanHome());
+                isolated=pending??await Task.Run(()=>CleanHome());
+                File.WriteAllText(Pending,Path.GetFileName(isolated));
             }
             if(local!=null){
                 phase.Text="Importando Minecraft Java 26.3. Puede requerir Internet para completar archivos.";
                 await Official("prepare --version "+GameTag+" --minecraft \""+local.TrimEnd(Path.DirectorySeparatorChar)+"\"");
             }else{
-            phase.Text="Comprobando la cuenta con Horizon…";
-            var account=new JavaScriptSerializer().Deserialize<AccountInfo>(await Official("account list --json",isolated));
-            if(!account.owner){
-                if(!account.sign_in_configured)throw new Exception("El motor instalado no admite el inicio de sesión.");
-                if(!fresh && MessageBox.Show(this,"Se abrirá Microsoft para vincular tu cuenta con Minecraft Java a Horizon. Usa solo el código de esta ventana. ¿Continuar?","Minecraft Java 26.3",MessageBoxButtons.YesNo)!=DialogResult.Yes){phase.Text="Descarga cancelada.";return;}
-                phase.Text="Solicitando el código a Microsoft…";
-                await Official("account sign-in",isolated);
+                phase.Text="Comprobando la cuenta con Horizon…";
+                var account=new JavaScriptSerializer().Deserialize<AccountInfo>(await Official("account list --json",isolated));
+                if(!account.owner){
+                    if(!account.sign_in_configured)throw new Exception("El motor instalado no admite el inicio de sesión.");
+                    if((!fresh || pending!=null) && MessageBox.Show(this,"Se abrirá Microsoft para vincular tu cuenta con Minecraft Java a Horizon. Usa solo el código de esta ventana. ¿Continuar?","Minecraft Java 26.3",MessageBoxButtons.YesNo)!=DialogResult.Yes){phase.Text="Descarga cancelada.";return;}
+                    phase.Text="Solicitando el código a Microsoft…";
+                    await Official("account sign-in",isolated);
+                    account=new JavaScriptSerializer().Deserialize<AccountInfo>(await Official("account list --json",isolated));
+                    if(!account.owner)throw new Exception("Selecciona una cuenta con Minecraft Java Edition.");
+                }
+                var selected=account.accounts.FirstOrDefault(a=>a.selected)??account.accounts.FirstOrDefault();
+                if(selected==null || !Regex.IsMatch(selected.name??"","^[A-Za-z0-9_]{1,16}$"))throw new Exception("Selecciona tu cuenta de Minecraft en Horizon.");
+                await Official("account refresh "+selected.name,isolated);
                 account=new JavaScriptSerializer().Deserialize<AccountInfo>(await Official("account list --json",isolated));
-                if(!account.owner)throw new Exception("Selecciona una cuenta con Minecraft Java Edition.");
-            }
-            phase.Text="Descargando Minecraft Java 26.3 desde Mojang…";
-            await Official("prepare --download --version "+GameTag,isolated);
+                if(!account.owner)throw new Exception("No se pudo confirmar la propiedad de Minecraft Java.");
+                if(!fresh)File.WriteAllText(Path.Combine(Motor,"black.pending"),GameTag);
+                bar.Style=ProgressBarStyle.Continuous;bar.Value=0;
+                clean.Text="Pausar";clean.Enabled=true;
+                ServicePointManager.DefaultConnectionLimit=8;
+                using(var http=new System.Net.Http.HttpClient(new System.Net.Http.HttpClientHandler{AllowAutoRedirect=false}))
+                using(var cancel=new System.Threading.CancellationTokenSource()){
+                    transfer=cancel;
+                    try{
+                        http.DefaultRequestHeaders.UserAgent.ParseAdd("Horizon-Black/0.1");
+                        var engine=new BlackDownloads(isolated??Motor,http,cancel.Token,(percent,text)=>{
+                            BeginInvoke((Action)(()=>{if(transfer==cancel){bar.Value=percent;phase.Text=text;}}));
+                        });
+                        await Task.Run(()=>engine.Install(account.owner));
+                    }finally{transfer=null;clean.Enabled=false;bar.Style=ProgressBarStyle.Marquee;}
+                }
+                phase.Text="Archivos verificados. Preparando recursos para Horizon Black…";
+                string source=Path.Combine(isolated??Motor,"minecraft");
+                await Official("prepare --version "+GameTag+" --minecraft \""+source+"\"",isolated);
             }
             string target=Prepared;
             if(fresh){
@@ -273,9 +313,14 @@ class HorizonBlack : Form {
                 await Official("--check --root \""+version+"\" --output \""+target+"\"",isolated,true);
             }
             if(!Valid(target))throw new Exception("La preparación terminó sin recursos compatibles. Vuelve a intentarlo.");
-            resources=target;SaveSettings();phase.Text=fresh?"Descarga limpia verificada y seleccionada. Ya puedes jugar.":"Minecraft Java 26.3 está listo para jugar.";
-        }catch(Exception ex){phase.Text="Se detuvo la preparación. Puedes volver a intentarlo.";Error(ex.Message);}
-        finally{installing=false;bar.Visible=false;clean.Enabled=download.Enabled=importButton.Enabled=true;RefreshFiles();}
+            resources=target;
+            SaveSettings();
+            if(!fresh && local==null)File.Delete(Path.Combine(Motor,"black.pending"));
+            if(fresh && File.Exists(Pending))File.Delete(Pending);
+            phase.Text=fresh?"Descarga limpia verificada y seleccionada. Ya puedes jugar.":"Minecraft Java 26.3 está listo para jugar.";
+        }catch(OperationCanceledException){phase.Text=PendingHome()!=null?"Descarga pausada. Pulsa Reanudar para continuar.":"Descarga pausada. Pulsa Preparar para continuar.";}
+        catch(Exception ex){phase.Text="Se detuvo la preparación. Puedes volver a intentarlo.";Error(ex.Message);}
+        finally{installing=false;clean.Text=PendingHome()!=null?"Reanudar":"Descarga limpia";bar.Visible=false;clean.Enabled=download.Enabled=importButton.Enabled=true;RefreshFiles();}
     }
     static Process StartGame(string folder,string player,string address,bool test){
         if(!Regex.IsMatch(player,@"\A[A-Za-z0-9_]{1,16}\z"))throw new Exception("Usa de 1 a 16 letras sin acentos, números o guiones bajos.");
@@ -350,6 +395,7 @@ class HorizonBlack : Form {
     }
     [STAThread] static int Main(string[] args){
         try{
+            BlackDownloads.UseWindowsTls();
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             using(var window=new HorizonBlack()){
