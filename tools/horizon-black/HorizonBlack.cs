@@ -11,7 +11,7 @@ using System.Security.Cryptography;
 using System.Threading.Tasks;
 
 class HorizonBlack : Form {
-    const string VersionTag = "v0.1.0-beta.9";
+    const string VersionTag = "v0.1.0-beta.10";
     static readonly string Root = AppDomain.CurrentDomain.BaseDirectory;
     static readonly string Data = Path.Combine(Root,"Perfiles");
     static readonly string Settings = Path.Combine(Data,"preferencias.txt");
@@ -21,7 +21,7 @@ class HorizonBlack : Form {
     static readonly string Horizon=Path.Combine(Motor,"horizon-launcher.exe");
     static readonly string VersionDir=Path.Combine(Motor,"versions",GameTag);
     static readonly string Prepared=Path.Combine(VersionDir,".local","horizon-client","26.3");
-    static readonly Color Ink = Color.FromArgb(13,14,18), Accent = Color.FromArgb(175,206,255);
+    static readonly Color Ink = Color.FromArgb(22,24,29), Accent = Color.FromArgb(186,254,118);
     TextBox nameBox, repo;
     Label status, notice;
     string resources = "";
@@ -36,10 +36,10 @@ class HorizonBlack : Form {
         return Put(new Label(),s,x,y,w,27,10,Color.LightGray);
     }
     TextBox Field(string s,int x,int y,int w) {
-        return Put(new TextBox {BackColor=Color.FromArgb(45,45,58),BorderStyle=BorderStyle.FixedSingle},s,x,y,w,32,13,Color.White);
+        return Put(new TextBox {BackColor=Color.FromArgb(38,41,49),BorderStyle=BorderStyle.FixedSingle},s,x,y,w,32,13,Color.White);
     }
     Button ActionButton(string s,int x,int y,int w,EventHandler click) {
-        var b=Put(new Button {FlatStyle=FlatStyle.Flat,BackColor=Color.FromArgb(55,50,65),Cursor=Cursors.Hand},s,x,y,w,39,10,Color.White);
+        var b=Put(new Button {FlatStyle=FlatStyle.Flat,BackColor=Color.FromArgb(48,52,60),Cursor=Cursors.Hand},s,x,y,w,39,10,Color.White);
         b.FlatAppearance.BorderSize=0;
         b.Click+=delegate(object sender,EventArgs e){try{click(sender,e);}catch(Exception ex){Error(ex.Message);}};
         return b;
@@ -69,40 +69,59 @@ class HorizonBlack : Form {
         status.ForeColor=ready?Color.LightGreen:Accent;
         play.Enabled=ready&&!busy&&!installing;
         download.Text=File.Exists(Path.Combine(Motor,"black.pending"))?"Reanudar":HasLocal()?"Preparar":"Descargar";
-        if(!installing)phase.Text=ready?"Pulsa Jugar para abrir el menú principal.":HasLocal()?"Pulsa Preparar para convertir los archivos locales. Puede requerir Internet.":"Añade los archivos a data o descarga con Microsoft.";
+        if(!installing)phase.Text=ready?"":HasLocal()?"Pulsa Preparar para convertir los archivos locales. Puede requerir Internet.":"Añade los archivos a data o descarga con Microsoft.";
     }
     void SaveSettings(){
         Directory.CreateDirectory(Data);
         File.WriteAllLines(Settings,new[]{nameBox.Text.Trim(),"" ,resources,repo.Text.Trim()});
     }
     HorizonBlack(){
-        Text="Horizon Black"; ClientSize=new Size(640,515); BackColor=Ink;
+        Text="Horizon Black"; ClientSize=new Size(960,600); BackColor=Ink;
         StartPosition=FormStartPosition.CenterScreen; FormBorderStyle=FormBorderStyle.FixedSingle; MaximizeBox=false;
         var prefs=File.Exists(Settings)?File.ReadAllLines(Settings):new string[0];
         resources="";
-        Put(new Panel {BackColor=Accent},"",0,0,640,5,10,Accent);
-        Put(new Label(),"HORIZON   /   BLACK",28,23,430,42,19,Accent);
-        Caption(VersionTag,490,34,130);
-        Caption("Jugador",30,83,210);
-        nameBox=Field(prefs.ElementAtOrDefault(0)??"JugadorDos",30,111,262);
-        Caption("Versión",311,83,210);
-        var menu=new ContextMenuStrip();
-        var current=new ToolStripMenuItem("Minecraft Java 26.3 · Horizon Black"){Checked=true};
-        menu.Items.Add(current);
-        ActionButton("Minecraft Java 26.3     ▾",311,106,299,delegate(object sender,EventArgs e){
-            menu.Show((Control)sender,0,39);
-        });
-        status=Caption("",30,171,364);
-        phase=Caption("",30,205,580);phase.Height=42;
-        bar=Put(new ProgressBar{Style=ProgressBarStyle.Marquee,Visible=false},"",30,249,580,6,10,Accent);
-        download=ActionButton("Preparar",407,158,203,DownloadGame);
+        Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+        DoubleBuffered=true;
+        Put(new PictureBox{Image=Icon.ToBitmap(),SizeMode=PictureBoxSizeMode.Zoom},"",24,14,36,36,10,Accent);
+        var brand=Caption("HORIZON BLACK",73,21,205);
+        brand.Font=new Font("Segoe UI",12,FontStyle.Bold);
+        brand.ForeColor=Color.White;
+        Caption(VersionTag,271,24,165);
+        var art=Put(new PictureBox(),"",0,64,960,378,10,Ink);
+        using(var stream=typeof(HorizonBlack).Assembly.GetManifestResourceStream("Valle.png"))
+        using(var img=Image.FromStream(stream))art.Image=new Bitmap(img);
+        var panel=Put(new Panel{BackColor=Color.FromArgb(31,34,41),Visible=false},"",0,64,960,378,10,Accent);
+        var heading=Put(new Label(),"Actualizaciones",54,48,500,48,22,Color.White);
+        var hint=Caption("Repositorio público de GitHub (usuario/repositorio)",56,117,690);
+        repo=Field(prefs.ElementAtOrDefault(3)??"",56,153,540);
+        update=ActionButton("Buscar actualización",614,148,282,Check);
+        notice=Put(new Label(),"",56,212,800,80,10,Color.LightGray);
+        foreach(var c in new Control[]{heading,hint,repo,update,notice})panel.Controls.Add(c);
+        panel.BringToFront();
+        var home=ActionButton("Inicio",608,13,103,delegate{panel.Visible=false;AcceptButton=play;});
+        var settings=ActionButton("Actualizaciones",720,13,215,delegate{panel.Visible=true;AcceptButton=update;});
+        panel.VisibleChanged+=delegate{home.ForeColor=panel.Visible?Color.White:Accent;settings.ForeColor=panel.Visible?Accent:Color.White;};
+        home.ForeColor=Accent;
+        Caption("JUGADOR",30,467,230);
+        nameBox=Field(prefs.ElementAtOrDefault(0)??"JugadorDos",30,496,234);
+        nameBox.MaxLength=16;
+        Caption("MINECRAFT JAVA   /   26.3",628,467,303);
+        status=Caption("",628,502,315);
+        phase=Caption("",30,552,730);phase.Height=42;
+        bar=Put(new ProgressBar{Style=ProgressBarStyle.Marquee,Visible=false},"",0,442,960,7,10,Accent);
+        download=ActionButton("Preparar",772,544,158,DownloadGame);
         download.ForeColor=Accent;
-        Caption("GitHub · repositorio público opcional (usuario/repositorio)",30,267,580);
-        repo=Field(prefs.ElementAtOrDefault(3)??"",30,297,330);
-        update=ActionButton("Buscar actualización",373,292,237,Check);
-        notice=Put(new Label(),"",30,350,580,65,10,Color.LightGray);
-        play=ActionButton("JUGAR",30,430,580,RunGame);
-        play.Height=56;play.BackColor=Accent;play.ForeColor=Ink;play.Font=new Font("Segoe UI",13,FontStyle.Bold);
+        play=ActionButton("JUGAR",302,463,292,RunGame);
+        play.Height=71;play.BackColor=Color.FromArgb(83,178,55);play.ForeColor=Color.White;
+        play.Font=new Font("Segoe UI",20,FontStyle.Bold);
+        play.FlatAppearance.MouseOverBackColor=Color.FromArgb(98,198,64);
+        play.Paint+=delegate(object sender,PaintEventArgs e){
+            using(var top=new SolidBrush(Color.FromArgb(143,224,91)))
+            using(var bottom=new SolidBrush(Color.FromArgb(36,102,36))){
+                e.Graphics.FillRectangle(top,0,0,play.Width,4);
+                e.Graphics.FillRectangle(bottom,0,play.Height-6,play.Width,6);
+            }
+        };
         FormClosing+=delegate(object sender,FormClosingEventArgs e){if(installing){e.Cancel=true;Error("Espera a que termine la preparación.");}};
         AcceptButton=play;
         if(repo.Text.Length>0)Shown+=delegate{Check(null,EventArgs.Empty);};
@@ -260,7 +279,7 @@ class HorizonBlack : Form {
                     if(r.tag_name==VersionTag){notice.Text="Tienes la última versión publicada.";return;}
                     if(!asset.browser_download_url.StartsWith("https://github.com/"+project+"/releases/download/",StringComparison.OrdinalIgnoreCase)||!Regex.IsMatch(asset.digest??"",@"^sha256:[a-fA-F0-9]{64}$"))throw new Exception("La descarga no tiene una dirección o suma SHA-256 válida.");
                     notice.Text="Versión publicada en "+project+" · "+r.tag_name;
-                    if(sender==null){notice.Text+=". Pulsa Buscar actualización para descargarla.";return;}
+                    if(sender==null){update.ForeColor=Accent;notice.Text+=". Pulsa Buscar actualización para descargarla.";return;}
                     if(MessageBox.Show(this,"¿Descargar "+asset.name+" desde "+project+"? Solo acepta si confías en el autor. El ZIP no se ejecutará automáticamente.","GitHub Releases",MessageBoxButtons.YesNo)!=DialogResult.Yes)return;
                     string path=Path.Combine(Root,asset.name);
                     temp=path+"."+Guid.NewGuid()+".part";
