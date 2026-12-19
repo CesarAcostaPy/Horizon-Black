@@ -121,47 +121,35 @@ internal sealed class BlackDownloads {
     async Task<Dictionary<string,Entry>> Catalog(){
 
         report(0,"Verificando el manifiesto de Minecraft Java 26.3…");
-        var manifest=PathFor("minecraft/versions/26.3/26.3.json");
+        var manifest=PathFor("data/versions/26.3/26.3.json");
         await Fetch(manifest,new Entry{url=ManifestUrl,sha1=ManifestHash});
         var v=Json<Version>(manifest);
         if(v.id!="26.3")throw new InvalidDataException("Versión incompatible.");
-        var index=PathFor("minecraft/assets/indexes/"+v.assetIndex.id+".json");
+        var index=PathFor("data/assets/indexes/"+v.assetIndex.id+".json");
         await Fetch(index,v.assetIndex);
         return Plan(v,index);
     }
     Dictionary<string,Entry> Plan(Version v,string index){
         var files=new Dictionary<string,Entry>(StringComparer.OrdinalIgnoreCase);
-        files.Add(PathFor("minecraft/versions/26.3/26.3.jar"),v.downloads["client"]);
-        files.Add(PathFor("server-jars/26.3.jar"),v.downloads["server"]);
+        files.Add(PathFor("data/versions/26.3/26.3.jar"),v.downloads["client"]);
+        files.Add(PathFor("Motor/server-jars/26.3.jar"),v.downloads["server"]);
         foreach(var lib in v.libraries){
             if(lib.rules!=null){
                 var rule=lib.rules.LastOrDefault(r=>r.os==null||r.os.name==null||r.os.name=="windows");
                 if(rule==null||rule.action!="allow")continue;
             }
             var a=lib.downloads["artifact"];
-            files[PathFor("minecraft/libraries/"+a.path)]=a;
+            files[PathFor("data/libraries/"+a.path)]=a;
         }
         var logging=v.logging["client"].file;
-        files.Add(PathFor("minecraft/assets/log_configs/"+logging.id),logging);
+        files.Add(PathFor("data/assets/log_configs/"+logging.id),logging);
         foreach(var obj in Json<Assets>(index).objects.Values){
             string key=obj.hash.Substring(0,2)+"/"+obj.hash;
-            files[PathFor("minecraft/assets/objects/"+key)]=new Entry{
+            files[PathFor("data/assets/objects/"+key)]=new Entry{
                 url="https://resources.download.minecraft.net/"+key,sha1=obj.hash,size=obj.size};
         }
         foreach(var e in files.Values)Validate(e);
         return files;
-    }
-    internal static async Task<int> TestPublicDownload(string root){
-        var folder=Path.Combine(root,Guid.NewGuid().ToString("N"));
-        using(var http=new HttpClient(new HttpClientHandler{AllowAutoRedirect=false})){
-            var probe=new BlackDownloads(folder,http,CancellationToken.None,(pct,msg)=>{});
-            var plan=await probe.Catalog().ConfigureAwait(false);
-            // Damage only the disposable test copy and exercise the normal repair path.
-            File.WriteAllText(probe.PathFor("minecraft/versions/26.3/26.3.json"),"test");
-            var repaired=await probe.Catalog().ConfigureAwait(false);
-            if(plan.Count!=repaired.Count || plan.Count==0)throw new IOException("Catálogo incompleto.");
-            return plan.Count;
-        }
     }
     internal async Task Install(bool owner){
         if(!owner)throw new UnauthorizedAccessException("Verifica la propiedad de Minecraft Java con Microsoft.");
