@@ -1,8 +1,8 @@
-Horizon Black · v0.1.0-beta.8 · Windows x64
+Horizon Black · v0.1.0-beta.9 · Windows x64
 
 Extrae el ZIP completo en una ruta corta con permisos de escritura.
 Coloca la carpeta data junto a HorizonBlack.exe. El lanzador reconoce data/versions/26.3/26.3.jar con data/assets y data/libraries. También acepta recursos de Horizon ya preparados en data o data/Recursos.
-Abre HorizonBlack.exe. Si aparece Preparar, púlsalo para convertir los archivos locales. Puede necesitar Internet para completar las dependencias. Si faltan archivos, Descargar requiere una cuenta de Microsoft con Minecraft Java. Puedes pausar y reanudar la transferencia.
+Abre HorizonBlack.exe. Mantén el cliente dentro de Motor. Si aparece Preparar, púlsalo para convertir los archivos locales. Puede necesitar Internet para completar las dependencias. Si faltan archivos, Descargar requiere una cuenta de Microsoft con Minecraft Java. Puedes pausar y reanudar la transferencia.
 Jugar abre el menú principal. Elige tu servidor desde Multijugador.
 Guarda tus partidas en Perfiles. Comparte solo el ZIP original, sin datos personales ni archivos del juego.
 ACTUALIZACIONES

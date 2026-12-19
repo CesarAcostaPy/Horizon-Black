@@ -11,12 +11,13 @@ using System.Security.Cryptography;
 using System.Threading.Tasks;
 
 class HorizonBlack : Form {
-    const string VersionTag = "v0.1.0-beta.8";
+    const string VersionTag = "v0.1.0-beta.9";
     static readonly string Root = AppDomain.CurrentDomain.BaseDirectory;
     static readonly string Data = Path.Combine(Root,"Perfiles");
     static readonly string Settings = Path.Combine(Data,"preferencias.txt");
     const string GameTag="black-26.3";
     static readonly string Motor=Path.Combine(Root,"Motor");
+    static readonly string Client=Path.Combine(Motor,"horizon-client.exe");
     static readonly string Horizon=Path.Combine(Motor,"horizon-launcher.exe");
     static readonly string VersionDir=Path.Combine(Motor,"versions",GameTag);
     static readonly string Prepared=Path.Combine(VersionDir,".local","horizon-client","26.3");
@@ -218,7 +219,8 @@ class HorizonBlack : Form {
         if(!Valid(folder))throw new Exception("Faltan recursos compatibles.");
         string dir=Path.Combine(Data,"juego-"+player);
         Directory.CreateDirectory(dir);
-        var info=new ProcessStartInfo(Path.Combine(Root,"horizon-client.exe"),"--resources \""+folder+"\" --game-dir \""+dir+"\" --name "+player+(address==""?"":" --server "+address)+(test?" --offscreen "+(address==""?"--frames":"--world-frames")+" 3 --smoke-report smoke.json":"")){
+        if(!File.Exists(Client))throw new FileNotFoundException("Falta el cliente en Motor. Extrae el ZIP completo de Horizon Black.");
+        var info=new ProcessStartInfo(Client,"--resources \""+folder+"\" --game-dir \""+dir+"\" --name "+player+(address==""?"":" --server "+address)+(test?" --offscreen "+(address==""?"--frames":"--world-frames")+" 3 --smoke-report smoke.json":"")){
             WorkingDirectory=dir,UseShellExecute=false,CreateNoWindow=true
         };
         foreach(string varName in new[]{"HORIZON_HOME","HORIZON_LAUNCHER_HOME","XDG_DATA_HOME","XDG_CONFIG_HOME","HORIZON_LAUNCHER_DESKTOP","HORIZON_LAUNCHER_TRASH","HORIZON_LAUNCHER_CLIPBOARD"})
@@ -276,7 +278,7 @@ class HorizonBlack : Form {
         finally{update.Enabled=true;if(temp!=null && File.Exists(temp))File.Delete(temp);}
     }
     static int CheckPortable(){
-        return File.Exists(Horizon) && File.Exists(Path.Combine(VersionDir,"horizon-prepare.exe")) &&
+        return File.Exists(Client) && File.Exists(Horizon) && File.Exists(Path.Combine(VersionDir,"horizon-prepare.exe")) &&
         File.Exists(Path.Combine(VersionDir,".installed")) && File.Exists(Path.Combine(VersionDir,"exporters","manifest.json")) ?
         0 : 2;
     }
