@@ -1,13 +1,16 @@
-Horizon Black · v0.1.0-beta.4 · Windows x64
+Horizon Black · v0.1.0-beta.5 · Windows x64
 Cliente de prueba sin firma para servidores privados en modo offline.
 
 Extrae todo el ZIP en una carpeta donde puedas escribir y abre HorizonBlack.exe. No muevas horizon-client.exe por separado.
+
+DESCARGA LIMPIA
+Pulsa Descarga limpia para probar la instalación desde cero con tu cuenta de Microsoft. Cada intento crea una carpeta nueva en Descargas y ocupa espacio adicional. Solo se activa al terminar la verificación. Para volver a la instalación anterior, pulsa Recursos y elige su carpeta original.
 
 PRIMER INICIO
 1. Extrae todo el ZIP en una ruta corta con permiso de escritura, por ejemplo C:\Juegos\HorizonBlack.
 2. Abre HorizonBlack.exe. La única versión admitida por este cliente es Minecraft Java 26.3.
 3. Si ya tienes recursos preparados, pulsa Detectar o Recursos y busca la carpeta que contiene horizon-resources.json.
-4. Si ya tienes Minecraft Java 26.3 instalado, pulsa Importar instalación y selecciona la carpeta .minecraft que contiene versions y assets. Puede requerir Internet para completar dependencias.
+4. Si ya tienes Minecraft Java 26.3 instalado, pulsa Importar y selecciona la carpeta .minecraft que contiene versions y assets. Puede requerir Internet para completar dependencias.
 5. Pulsa Preparar para buscar automáticamente instalaciones locales en Windows. Si no hay una copia completa, el motor ofrece la descarga con Microsoft. Horizon viene incluido y gestiona la descarga oficial. Inicia sesión en el navegador con una cuenta que tenga Minecraft Java. Introduce únicamente el código que acaba de mostrar tu propia ventana de Horizon Black en microsoft.com/link. No lo compartas.
 6. Deja que termine la preparación de los archivos y pulsa Jugar. Se necesita Internet para la descarga inicial. La próxima vez se reutilizarán los archivos.
 Conserva la carpeta Motor junto a los dos ejecutables. El motor oficial gestiona la cuenta con el almacenamiento de Windows o su propio almacén. No compartas la carpeta usada. Envía únicamente el ZIP original.

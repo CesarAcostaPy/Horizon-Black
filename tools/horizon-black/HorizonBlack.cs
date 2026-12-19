@@ -11,7 +11,7 @@ using System.Security.Cryptography;
 using System.Threading.Tasks;
 
 class HorizonBlack : Form {
-    const string VersionTag = "v0.1.0-beta.4";
+    const string VersionTag = "v0.1.0-beta.5";
     static readonly string Root = AppDomain.CurrentDomain.BaseDirectory;
     static readonly string Data = Path.Combine(Root,"Perfiles");
     static readonly string Settings = Path.Combine(Data,"preferencias.txt");
@@ -94,7 +94,7 @@ class HorizonBlack : Form {
     }
     void RefreshFiles(){
         resources=Detect(resources);
-        status.Text=resources==""?"Faltan los recursos de Minecraft Java 26.3":"Recursos 26.3 disponibles";
+        status.Text=resources.StartsWith(Path.Combine(Root,"Descargas")+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase)?"Descarga limpia activa · Java 26.3":resources==""?"Faltan los recursos de Minecraft Java 26.3":"Recursos 26.3 disponibles";
         status.ForeColor=resources==""?Accent:Color.LightGreen;
         play.Enabled=resources!="" && !busy && !installing;
     }
@@ -122,17 +122,19 @@ class HorizonBlack : Form {
         status=Caption("",266,169,346);
         phase=Caption("Importa tu copia local o descarga con tu cuenta de Microsoft.",30,268,580);phase.Height=36;
         bar=Put(new ProgressBar{Style=ProgressBarStyle.Marquee,Visible=false},"",30,304,580,6,10,Accent);
-        ActionButton("Recursos",30,216,112,delegate{
+        ActionButton("Recursos",30,216,102,delegate{
+            if(installing||busy)return;
             using(var dlg=new FolderBrowserDialog{Description="Carpeta que contiene horizon-resources.json"}){
                 if(dlg.ShowDialog()!=DialogResult.OK)return;
                 if(!Valid(dlg.SelectedPath)){Error("Elige la carpeta preparada por Horizon para Java 26.3 (esquema 7).");return;}
                 resources=dlg.SelectedPath;SaveSettings();Inspect();
             }
         });
-        importButton=ActionButton("Importar instalación",150,216,181,DownloadGame);
-        download=ActionButton("Preparar",339,216,153,DownloadGame);
-        download.ForeColor=Accent;
-        ActionButton("Detectar",500,216,110,delegate{Inspect();});
+        importButton=ActionButton("Importar",139,216,104,DownloadGame);
+        download=ActionButton("Preparar",250,216,106,DownloadGame);
+        clean=ActionButton("Descarga limpia",363,216,151,DownloadGame);
+        clean.ForeColor=Accent;
+        ActionButton("Detectar",521,216,89,delegate{Inspect();});
         Caption("GitHub · repositorio público opcional (usuario/repositorio)",30,338,580);
         repo=Field(prefs.ElementAtOrDefault(3)??"",30,370,330);
         update=ActionButton("Buscar actualización",373,365,237,Check);
@@ -147,18 +149,37 @@ class HorizonBlack : Form {
     }
     class AccountInfo {public bool owner{get;set;} public bool sign_in_configured{get;set;}}
     bool installing;
-    Button download,importButton;
+    Button download,importButton,clean;
     Label phase;
     ProgressBar bar;
 
     // Only the official child process talks to Microsoft and manages account storage.
-    async Task<string> Official(string arguments){
-        var info=new ProcessStartInfo(Horizon,arguments){
+    static string CleanHome(){
+        string home=Path.Combine(Root,"Descargas",DateTime.Now.ToString("yyyyMMdd-HHmmss")+"-"+Guid.NewGuid().ToString("N").Substring(0,6));
+        if(Directory.Exists(home))throw new IOException("La carpeta de prueba ya existe.");
+        string version=Path.Combine(home,"versions",GameTag);
+        Directory.CreateDirectory(version);
+        // No player settings, account files, jars, caches or previously prepared resources.
+        foreach(var name in new[]{".installed","LICENSE","research-lock.json","horizon-prepare.exe"})
+            File.Copy(Path.Combine(VersionDir,name),Path.Combine(version,name));
+        foreach(var part in new[]{"crates","mods","exporters","LICENSES"}){
+            foreach(var src in Directory.EnumerateFiles(Path.Combine(VersionDir,part),"*",SearchOption.AllDirectories)){
+                string dest=Path.Combine(version,src.Substring(VersionDir.Length+1));
+                Directory.CreateDirectory(Path.GetDirectoryName(dest));
+                File.Copy(src,dest);
+            }
+        }
+        return home;
+    }
+    async Task<string> Official(string arguments,string isolated=null,bool verify=false){
+        string home=isolated??Motor;
+        string exe=verify?Path.Combine(home,"versions",GameTag,"horizon-prepare.exe"):Horizon;
+        var info=new ProcessStartInfo(exe,arguments){
             UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,
-            RedirectStandardError=true,WorkingDirectory=Motor
+            RedirectStandardError=true,WorkingDirectory=home
         };
-        info.EnvironmentVariables["HORIZON_LAUNCHER_HOME"]=Motor;
-        info.EnvironmentVariables["HORIZON_HOME"]=Path.Combine(Data,"Horizon");
+        info.EnvironmentVariables["HORIZON_LAUNCHER_HOME"]=home;
+        info.EnvironmentVariables["HORIZON_HOME"]=Path.Combine(isolated??Data,"Horizon");
         info.EnvironmentVariables["HORIZON_LAUNCHER_NO_SELF_UPDATE"]="1";
         using(var child=new Process{StartInfo=info}){
             child.Start();
@@ -195,7 +216,9 @@ class HorizonBlack : Form {
             Error("Falta el motor de descarga. Extrae el ZIP completo antes de iniciar.");return;
         }
         try{
-            string local=null;
+            bool fresh=sender==clean;
+            string local=null, isolated=null;
+            if(fresh && MessageBox.Show(this,"Se descargará Minecraft Java 26.3 desde Mojang en una carpeta nueva. Se conservará tu instalación actual. Necesitas una cuenta con Minecraft Java. ¿Continuar?","Descarga limpia",MessageBoxButtons.YesNo)!=DialogResult.Yes)return;
             if(sender==download){
                 Inspect();
                 if(resources!=""){
@@ -219,29 +242,40 @@ class HorizonBlack : Form {
                     if(missing!=""){Error("Falta "+missing+". Elige la carpeta completa de Minecraft Java 26.3.");return;}
                 }
             }
-            installing=true;download.Enabled=importButton.Enabled=false;play.Enabled=false;bar.Visible=true;
+            installing=true;clean.Enabled=download.Enabled=importButton.Enabled=false;play.Enabled=false;bar.Visible=true;
             SaveSettings();
+            if(fresh){
+                phase.Text="Preparando una carpeta vacía para la descarga…";
+                isolated=await Task.Run(()=>CleanHome());
+            }
             if(local!=null){
                 phase.Text="Importando Minecraft Java 26.3. Puede requerir Internet para completar archivos.";
                 await Official("prepare --version "+GameTag+" --minecraft \""+local.TrimEnd(Path.DirectorySeparatorChar)+"\"");
             }else{
             phase.Text="Comprobando la cuenta con Horizon…";
-            var account=new JavaScriptSerializer().Deserialize<AccountInfo>(await Official("account list --json"));
+            var account=new JavaScriptSerializer().Deserialize<AccountInfo>(await Official("account list --json",isolated));
             if(!account.owner){
                 if(!account.sign_in_configured)throw new Exception("El motor instalado no admite el inicio de sesión.");
-                if(MessageBox.Show(this,"Se abrirá Microsoft para vincular tu cuenta con Minecraft Java a Horizon. Usa solo el código de esta ventana. ¿Continuar?","Minecraft Java 26.3",MessageBoxButtons.YesNo)!=DialogResult.Yes){phase.Text="Descarga cancelada.";return;}
+                if(!fresh && MessageBox.Show(this,"Se abrirá Microsoft para vincular tu cuenta con Minecraft Java a Horizon. Usa solo el código de esta ventana. ¿Continuar?","Minecraft Java 26.3",MessageBoxButtons.YesNo)!=DialogResult.Yes){phase.Text="Descarga cancelada.";return;}
                 phase.Text="Solicitando el código a Microsoft…";
-                await Official("account sign-in");
-                account=new JavaScriptSerializer().Deserialize<AccountInfo>(await Official("account list --json"));
+                await Official("account sign-in",isolated);
+                account=new JavaScriptSerializer().Deserialize<AccountInfo>(await Official("account list --json",isolated));
                 if(!account.owner)throw new Exception("Selecciona una cuenta con Minecraft Java Edition.");
             }
             phase.Text="Descargando Minecraft Java 26.3 desde Mojang…";
-            await Official("prepare --download --version "+GameTag);
+            await Official("prepare --download --version "+GameTag,isolated);
             }
-            if(!Valid(Prepared))throw new Exception("La preparación terminó sin recursos compatibles. Vuelve a intentarlo.");
-            resources=Prepared;SaveSettings();phase.Text="Minecraft Java 26.3 está listo para jugar.";
+            string target=Prepared;
+            if(fresh){
+                phase.Text="Verificando la instalación descargada…";
+                string version=Path.Combine(isolated,"versions",GameTag);
+                target=Path.Combine(version,".local","horizon-client","26.3");
+                await Official("--check --root \""+version+"\" --output \""+target+"\"",isolated,true);
+            }
+            if(!Valid(target))throw new Exception("La preparación terminó sin recursos compatibles. Vuelve a intentarlo.");
+            resources=target;SaveSettings();phase.Text=fresh?"Descarga limpia verificada y seleccionada. Ya puedes jugar.":"Minecraft Java 26.3 está listo para jugar.";
         }catch(Exception ex){phase.Text="Se detuvo la preparación. Puedes volver a intentarlo.";Error(ex.Message);}
-        finally{installing=false;bar.Visible=false;download.Enabled=importButton.Enabled=true;RefreshFiles();}
+        finally{installing=false;bar.Visible=false;clean.Enabled=download.Enabled=importButton.Enabled=true;RefreshFiles();}
     }
     static Process StartGame(string folder,string player,string address,bool test){
         if(!Regex.IsMatch(player,@"\A[A-Za-z0-9_]{1,16}\z"))throw new Exception("Usa de 1 a 16 letras sin acentos, números o guiones bajos.");
@@ -265,12 +299,12 @@ class HorizonBlack : Form {
         try{
             SaveSettings();
             using(var game=StartGame(resources,nameBox.Text.Trim(),server.Text.Trim(),false)){
-                busy=true;download.Enabled=importButton.Enabled=false;play.Enabled=false;play.Text="JUGANDO";
+                busy=true;clean.Enabled=download.Enabled=importButton.Enabled=false;play.Enabled=false;play.Text="JUGANDO";
                 await Task.Run(()=>game.WaitForExit());
                 if(game.ExitCode!=0)Error("El juego se cerró con el código "+game.ExitCode+". Revisa los registros de Perfiles.");
             }
         }catch(Exception ex){Error(ex.Message);}
-        finally{busy=false;download.Enabled=importButton.Enabled=true;play.Text="JUGAR";RefreshFiles();}
+        finally{busy=false;clean.Enabled=download.Enabled=importButton.Enabled=true;play.Text="JUGAR";RefreshFiles();}
     }
     class Asset {public string name{get;set;} public string browser_download_url{get;set;} public string digest{get;set;}}
     class Release {public string tag_name{get;set;} public Asset[] assets{get;set;}}
