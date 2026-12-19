@@ -10,17 +10,17 @@ using System.Text.RegularExpressions;
 using System.Security.Cryptography;
 using System.Threading.Tasks;
 
-class Metalurgia : Form {
-    const string VersionTag = "v0.1.0-beta.2";
+class HorizonBlack : Form {
+    const string VersionTag = "v0.1.0-beta.3";
     static readonly string Root = AppDomain.CurrentDomain.BaseDirectory;
     static readonly string Data = Path.Combine(Root,"Perfiles");
     static readonly string Settings = Path.Combine(Data,"preferencias.txt");
-    const string GameTag="metalurgia-26.3";
+    const string GameTag="black-26.3";
     static readonly string Motor=Path.Combine(Root,"Motor");
     static readonly string Horizon=Path.Combine(Motor,"horizon-launcher.exe");
     static readonly string VersionDir=Path.Combine(Motor,"versions",GameTag);
     static readonly string Prepared=Path.Combine(VersionDir,".local","horizon-client","26.3");
-    static readonly Color Ink = Color.FromArgb(24,24,32), Rose = Color.FromArgb(255,172,196);
+    static readonly Color Ink = Color.FromArgb(13,14,18), Accent = Color.FromArgb(175,206,255);
     TextBox nameBox, server, repo;
     Label status, notice;
     string resources = "";
@@ -43,7 +43,7 @@ class Metalurgia : Form {
         b.Click+=delegate(object sender,EventArgs e){try{click(sender,e);}catch(Exception ex){Error(ex.Message);}};
         return b;
     }
-    void Error(string msg){MessageBox.Show(this,msg,"Metalurgia",MessageBoxButtons.OK,MessageBoxIcon.Information);}
+    void Error(string msg){MessageBox.Show(this,msg,"Horizon Black",MessageBoxButtons.OK,MessageBoxIcon.Information);}
     class Manifest { public string minecraft{get;set;} public int schema{get;set;} }
     static bool Valid(string folder) {
         try {
@@ -68,49 +68,50 @@ class Metalurgia : Form {
     void RefreshFiles(){
         resources=Detect(resources);
         status.Text=resources==""?"Faltan los recursos de Minecraft Java 26.3":"Recursos 26.3 disponibles";
-        status.ForeColor=resources==""?Rose:Color.LightGreen;
+        status.ForeColor=resources==""?Accent:Color.LightGreen;
         play.Enabled=resources!="" && !busy && !installing;
     }
     void SaveSettings(){
         Directory.CreateDirectory(Data);
         File.WriteAllLines(Settings,new[]{nameBox.Text.Trim(),server.Text.Trim(),resources,repo.Text.Trim()});
     }
-    Metalurgia(){
-        Text="Horizon Metalurgia"; ClientSize=new Size(640,633); BackColor=Ink;
+    HorizonBlack(){
+        Text="Horizon Black"; ClientSize=new Size(640,633); BackColor=Ink;
         StartPosition=FormStartPosition.CenterScreen; FormBorderStyle=FormBorderStyle.FixedSingle; MaximizeBox=false;
         var prefs=File.Exists(Settings)?File.ReadAllLines(Settings):new string[0];
         resources=prefs.ElementAtOrDefault(2)??"";
-        Put(new Panel {BackColor=Rose},"",0,0,640,5,10,Rose);
-        Put(new Label(),"HORIZON   /   METALURGIA",28,23,430,42,19,Rose);
+        Put(new Panel {BackColor=Accent},"",0,0,640,5,10,Accent);
+        Put(new Label(),"HORIZON   /   BLACK",28,23,430,42,19,Accent);
         Caption(VersionTag,490,34,130);
         Caption("Jugador",30,83,210); Caption("Servidor privado · vacío para abrir el menú",266,83,350);
         nameBox=Field(prefs.ElementAtOrDefault(0)??"JugadorDos",30,111,212);
         server=Field(prefs.ElementAtOrDefault(1)??"",266,111,344);
         var menu=new ContextMenuStrip();
-        var current=new ToolStripMenuItem("Minecraft Java 26.3 · Metalurgia"){Checked=true};
+        var current=new ToolStripMenuItem("Minecraft Java 26.3 · Horizon Black"){Checked=true};
         menu.Items.Add(current);
         ActionButton("Minecraft Java 26.3     ▾",30,161,212,delegate(object sender,EventArgs e){
             menu.Show((Control)sender,0,39);
         });
         status=Caption("",266,169,346);
-        phase=Caption("Elige Descargar para preparar tu propia copia desde Mojang.",30,268,580);phase.Height=36;
-        bar=Put(new ProgressBar{Style=ProgressBarStyle.Marquee,Visible=false},"",30,304,580,6,10,Rose);
-        ActionButton("Elegir carpeta",30,216,170,delegate{
+        phase=Caption("Importa tu copia local o descarga con tu cuenta de Microsoft.",30,268,580);phase.Height=36;
+        bar=Put(new ProgressBar{Style=ProgressBarStyle.Marquee,Visible=false},"",30,304,580,6,10,Accent);
+        ActionButton("Recursos",30,216,112,delegate{
             using(var dlg=new FolderBrowserDialog{Description="Carpeta que contiene horizon-resources.json"}){
                 if(dlg.ShowDialog()!=DialogResult.OK)return;
                 if(!Valid(dlg.SelectedPath)){Error("Elige la carpeta preparada por Horizon para Java 26.3 (esquema 7).");return;}
                 resources=dlg.SelectedPath;SaveSettings();RefreshFiles();
             }
         });
-        download=ActionButton("Descargar / reparar",211,216,219,DownloadGame);
-        download.ForeColor=Rose;
-        ActionButton("Detectar",441,216,169,delegate{RefreshFiles();});
+        importButton=ActionButton("Importar instalación",150,216,181,DownloadGame);
+        download=ActionButton("Descargar",339,216,153,DownloadGame);
+        download.ForeColor=Accent;
+        ActionButton("Detectar",500,216,110,delegate{RefreshFiles();});
         Caption("GitHub · repositorio público opcional (usuario/repositorio)",30,338,580);
         repo=Field(prefs.ElementAtOrDefault(3)??"",30,370,330);
         update=ActionButton("Buscar actualización",373,365,237,Check);
         notice=Put(new Label(),"Para probar en esta PC, inicia Servidor.cmd y usa 127.0.0.1:25565.",30,431,580,56,10,Color.LightGray);
         play=ActionButton("JUGAR",30,504,580,RunGame);
-        play.Height=56;play.BackColor=Rose;play.ForeColor=Ink;play.Font=new Font("Segoe UI",13,FontStyle.Bold);
+        play.Height=56;play.BackColor=Accent;play.ForeColor=Ink;play.Font=new Font("Segoe UI",13,FontStyle.Bold);
         Caption("Servidor offline · usa una red privada y un nombre autorizado.",30,582,580);
         FormClosing+=delegate(object sender,FormClosingEventArgs e){if(installing){e.Cancel=true;Error("Espera a que termine la preparación.");}};
         AcceptButton=play;
@@ -119,7 +120,7 @@ class Metalurgia : Form {
     }
     class AccountInfo {public bool owner{get;set;} public bool sign_in_configured{get;set;}}
     bool installing;
-    Button download;
+    Button download,importButton;
     Label phase;
     ProgressBar bar;
 
@@ -167,8 +168,25 @@ class Metalurgia : Form {
             Error("Falta el motor de descarga. Extrae el ZIP completo antes de iniciar.");return;
         }
         try{
-            installing=true;download.Enabled=false;play.Enabled=false;bar.Visible=true;
+            string local=null;
+            if(sender==importButton){
+                using(var dialog=new FolderBrowserDialog{Description="Elige la carpeta .minecraft con la versión Java 26.3 instalada",ShowNewFolderButton=false}){
+                    string mc=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),".minecraft");
+                    if(Directory.Exists(mc))dialog.SelectedPath=mc;
+                    if(dialog.ShowDialog()!=DialogResult.OK)return;
+                    local=dialog.SelectedPath;
+                    string prefix=Path.Combine(local,"versions","26.3","26.3");
+                    if(!File.Exists(prefix+".jar") || !File.Exists(prefix+".json") || !Directory.Exists(Path.Combine(local,"assets"))){
+                        Error("No se encontró Java 26.3 en esa carpeta. Elige la carpeta .minecraft completa. Si ya tienes horizon-resources.json, usa Recursos.");return;
+                    }
+                }
+            }
+            installing=true;download.Enabled=importButton.Enabled=false;play.Enabled=false;bar.Visible=true;
             SaveSettings();
+            if(local!=null){
+                phase.Text="Importando Minecraft Java 26.3. Puede requerir Internet para completar archivos.";
+                await Official("prepare --version "+GameTag+" --minecraft \""+local.TrimEnd(Path.DirectorySeparatorChar)+"\"");
+            }else{
             phase.Text="Comprobando la cuenta con Horizon…";
             var account=new JavaScriptSerializer().Deserialize<AccountInfo>(await Official("account list --json"));
             if(!account.owner){
@@ -181,10 +199,11 @@ class Metalurgia : Form {
             }
             phase.Text="Descargando Minecraft Java 26.3 desde Mojang…";
             await Official("prepare --download --version "+GameTag);
+            }
             if(!Valid(Prepared))throw new Exception("La preparación terminó sin recursos compatibles. Vuelve a intentarlo.");
             resources=Prepared;SaveSettings();phase.Text="Minecraft Java 26.3 está listo para jugar.";
         }catch(Exception ex){phase.Text="Se detuvo la preparación. Puedes volver a intentarlo.";Error(ex.Message);}
-        finally{installing=false;bar.Visible=false;download.Enabled=true;RefreshFiles();}
+        finally{installing=false;bar.Visible=false;download.Enabled=importButton.Enabled=true;RefreshFiles();}
     }
     static Process StartGame(string folder,string player,string address,bool test){
         if(!Regex.IsMatch(player,@"\A[A-Za-z0-9_]{1,16}\z"))throw new Exception("Usa de 1 a 16 letras sin acentos, números o guiones bajos.");
@@ -208,12 +227,12 @@ class Metalurgia : Form {
         try{
             SaveSettings();
             using(var game=StartGame(resources,nameBox.Text.Trim(),server.Text.Trim(),false)){
-                busy=true;download.Enabled=false;play.Enabled=false;play.Text="JUGANDO";
+                busy=true;download.Enabled=importButton.Enabled=false;play.Enabled=false;play.Text="JUGANDO";
                 await Task.Run(()=>game.WaitForExit());
                 if(game.ExitCode!=0)Error("El juego se cerró con el código "+game.ExitCode+". Revisa los registros de Perfiles.");
             }
         }catch(Exception ex){Error(ex.Message);}
-        finally{busy=false;download.Enabled=true;play.Text="JUGAR";RefreshFiles();}
+        finally{busy=false;download.Enabled=importButton.Enabled=true;play.Text="JUGAR";RefreshFiles();}
     }
     class Asset {public string name{get;set;} public string browser_download_url{get;set;} public string digest{get;set;}}
     class Release {public string tag_name{get;set;} public Asset[] assets{get;set;}}
@@ -225,12 +244,12 @@ class Metalurgia : Form {
         try{
             SaveSettings(); update.Enabled=false;notice.Text="Consultando GitHub…";
             using(var client=new WebClient()){
-                client.Headers["User-Agent"]="Horizon-Metalurgia";
+                client.Headers["User-Agent"]="Horizon-Black";
                 client.Encoding=System.Text.Encoding.UTF8;
                 var json=await client.DownloadStringTaskAsync(new Uri("https://api.github.com/repos/"+project+"/releases"));
                 var releases=new JavaScriptSerializer().Deserialize<Release[]>(json);
                 foreach(var r in releases){
-                    var asset=(r.assets??new Asset[0]).FirstOrDefault(a=>Regex.IsMatch(a.name??"", @"\AHorizon-Metalurgia-[a-zA-Z0-9.-]+-win-x64\.zip\z",RegexOptions.IgnoreCase));
+                    var asset=(r.assets??new Asset[0]).FirstOrDefault(a=>Regex.IsMatch(a.name??"", @"\AHorizon-Black-[a-zA-Z0-9.-]+-win-x64\.zip\z",RegexOptions.IgnoreCase));
                     if(asset==null)continue;
                     if(r.tag_name==VersionTag){notice.Text="Tienes la última versión publicada.";return;}
                     if(!asset.browser_download_url.StartsWith("https://github.com/"+project+"/releases/download/",StringComparison.OrdinalIgnoreCase)||!Regex.IsMatch(asset.digest??"",@"^sha256:[a-fA-F0-9]{64}$"))throw new Exception("La descarga no tiene una dirección o suma SHA-256 válida.");
@@ -247,7 +266,7 @@ class Metalurgia : Form {
                     }
                     File.Move(temp,path);notice.Text="ZIP verificado. Extráelo en otra carpeta para probar la versión.";return;
                 }
-                notice.Text="No hay versiones de Metalurgia para Windows disponibles.";
+                notice.Text="No hay versiones de Horizon Black para Windows disponibles.";
             }
         }catch(Exception ex){notice.Text="No se pudo actualizar. "+ex.Message;}
         finally{update.Enabled=true;if(temp!=null && File.Exists(temp))File.Delete(temp);}
@@ -261,7 +280,7 @@ class Metalurgia : Form {
         try{
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
-            using(var window=new Metalurgia()){
+            using(var window=new HorizonBlack()){
                 if(args.Length==1 && args[0]=="--check-portable"){return CheckPortable();}
                 if(args.Length==1 && (args[0]=="--smoke" || args[0]=="--test-local")){
                     window.Show();Application.DoEvents();
