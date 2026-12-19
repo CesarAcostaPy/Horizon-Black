@@ -17,9 +17,9 @@ El ZIP del cliente contiene el juego de Horizon y el lanzador. Los recursos de M
 
 ## Servidor para Windows
 
-[Descargar Horizon Black Server Beta 11](https://github.com/CesarAcostaPy/Horizon-Black/releases/download/v0.1.0-beta.11/HorizonBlack-Server-v0.1.0-beta.11-win-x64.zip) · [Guía de configuración](tools/horizon-black/server/README.md)
+[Descargar Horizon Black Server Beta 11](https://github.com/CesarAcostaPy/Horizon-Black/releases/download/v0.1.0-beta.11/HorizonBlack-Server-Standalone-v0.1.0-beta.11-win-x64.zip) · [Guía de configuración](tools/horizon-black/server/README.md)
 
-Incluye el motor dedicado, el preparador y una configuración de prueba para la misma PC. Abre **Servidor.cmd** después de preparar los recursos y aceptar la EULA. La dirección inicial es **127.0.0.1:25565**. No expongas el modo offline a Internet.
+Extrae el ZIP en una carpeta propia y abre **HorizonBlack-Server.exe**. Incluye el motor dedicado y genera la configuración al primer inicio. Necesita recursos de Horizon ya preparados para Java 26.3 y la aceptación de la EULA. La dirección inicial es **127.0.0.1:25565**. No expongas el modo offline a Internet.
 
 ## Multijugador
 

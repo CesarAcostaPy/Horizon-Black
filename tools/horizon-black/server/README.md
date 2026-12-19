@@ -1,19 +1,31 @@
 # Horizon Black Server · Beta 11 · Windows x64
 
-## Primera partida local
+## Servidor independiente
 
-1. Extrae todo el ZIP del servidor en una carpeta corta con permiso de escritura. No mezcles el ZIP con una partida existente.
-2. Abre HorizonBlack.exe y prepara los recursos de tu copia de Minecraft Java 26.3. Cuando se habilite Jugar, puedes cerrar el lanzador. Si ya tienes recursos preparados, también puedes poner la carpeta que contiene horizon-resources.json en data/Recursos.
-3. Lee https://aka.ms/MinecraftEULA. Si aceptas, cambia eula=false por eula=true en Servidor/eula.txt y guarda el archivo.
-4. Ejecuta Servidor.cmd. Espera a que aparezca Done. El primer inicio crea el mundo MundoBlack.
-5. Abre HorizonBlack.exe y pulsa Jugar. En Multijugador conecta a 127.0.0.1:25565.
-6. Para administrar la isla, escribe op TuNombre en la consola del servidor una vez que hayas entrado. Sustituye TuNombre por tu nombre exacto. Consulta isla.md para marcar la zona segura y entregar palos de protección.
-7. Escribe stop en la consola y espera el cierre antes de copiar o actualizar el servidor.
+1. Extrae el ZIP **Standalone** en una carpeta propia con permisos de escritura. Si ya tienes un servidor, haz una copia de seguridad, apágalo con stop y coloca el ejecutable junto a su server.properties.
+2. Ejecuta **HorizonBlack-Server.exe**. Crea server.properties, multiplayer.toml y eula.txt si faltan. Conserva los que ya existen.
+3. Lee https://aka.ms/MinecraftEULA. Si aceptas, cambia eula=false por eula=true en eula.txt y guarda.
+4. Vuelve a ejecutar HorizonBlack-Server.exe. Si solicita recursos, selecciona la carpeta de una instalación de Horizon Black que ya pueda jugar a Minecraft Java 26.3. La ruta se guarda en recursos.txt. También puedes escribir la ruta absoluta en ese archivo sin comillas. Si tienes una carpeta con horizon-resources.json, puedes ponerla en data/Recursos. El servidor busca también en la carpeta superior.
+5. Espera a que aparezca Done. Desde el cliente entra en Multijugador y conéctate a 127.0.0.1:25565 en la misma PC.
+6. Una vez conectado, escribe op TuNombre en la consola del servidor para administrar la isla. Sustituye TuNombre por el nombre exacto del jugador. Consulta isla.md para configurar parcelas.
+7. Para guardar el mundo y cerrar escribe stop. Espera a que termine antes de hacer una copia de seguridad.
+
+No necesitas abrir el lanzador para iniciar el servidor. El motor se extrae en MotorServidor al primer arranque. Reserva espacio para esa carpeta y para MundoBlack. El ZIP no contiene archivos de Minecraft. Si aún no tienes recursos preparados, usa el cliente de Horizon Black para prepararlos con tu propia copia antes de alojar la partida.
 
 ## Configuración
 
-Servidor/server.properties controla la dirección, el puerto, el mundo y el máximo de jugadores. Servidor/multiplayer.toml controla el chat de voz, las parcelas y el descanso. Reinicia tras editar estos archivos.
+server.properties controla la dirección, el puerto, el mundo y los jugadores. multiplayer.toml controla voz, parcelas y descanso. Reinicia después de editar los archivos. Al actualizar conserva todo el directorio del servidor.
 
-La configuración inicial admite conexiones solo desde esta PC. No verifica identidades y no tiene lista blanca. Cualquier persona con acceso al puerto puede elegir un nombre de administrador. No expongas esta configuración a Internet. Para pruebas desde otros equipos usa una red privada de confianza con acceso restringido y configura la dirección privada del anfitrión. La lista blanca por sí sola no autentica al jugador.
+La configuración inicial es local, sin autenticación ni lista blanca. No expongas este servidor a Internet. Cualquiera con acceso al puerto puede usar un nombre de administrador. Para jugar entre equipos usa una red privada restringida y configura la dirección privada del anfitrión.
 
-Haz una copia de Servidor antes de actualizar. Conserva la carpeta completa, incluidos los datos de los jugadores y las parcelas. No vuelvas a extraer las plantillas encima del mundo usado. No compartas la instalación usada, sus perfiles ni sus archivos de configuración generados.
+## Versión anterior
+
+El paquete anterior incluye Servidor.cmd y el lanzador. En ese paquete los archivos de configuración y el mundo están en Servidor. No ejecutes ambos servidores a la vez sobre el mismo mundo o puerto.
+
+## Compilar en Windows
+
+En PowerShell desde la raíz del repositorio, con el cliente de esta versión ya compilado, ejecuta:
+
+```powershell
+.\tools\horizon-black\server\build-server.ps1 -Engine .\target\release\horizon-client.exe -Output .\HorizonBlack-Server.exe
+```
