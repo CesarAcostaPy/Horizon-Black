@@ -1,0 +1,20 @@
+Horizon Metalurgia · v0.1.0-beta.1 · Windows x64
+Cliente de prueba sin firma para servidores privados en modo offline.
+
+Extrae todo el ZIP en una carpeta donde puedas escribir y abre Metalurgia.exe. No muevas horizon-client.exe por separado.
+
+RECURSOS
+Si ya tienes Horizon con Minecraft Java 26.3 preparado, pulsa Detectar. Para una instalación personalizada elige la carpeta que contiene horizon-resources.json.
+Si faltan archivos, pulsa Preparar con Horizon. Instala Horizon desde https://playhorizon.dev/ si hace falta, inicia sesión con una cuenta que tenga Minecraft Java y prepara una versión compatible con 26.3. Si ya iniciaste sesión y seleccionaste esa versión, el botón permite pedir a Horizon la descarga desde Mojang. Después pulsa Detectar.
+No se distribuyen archivos de Minecraft. El nombre local no sustituye la cuenta requerida por Horizon para descargar el juego.
+
+PARTIDA
+Deja el servidor vacío para abrir el menú. Para una prueba en la misma PC inicia PruebaLocal/Servidor.cmd por separado y escribe 127.0.0.1:25565 y JugadorDos o JugadorUno. No uses el mismo jugador dos veces. Desde otro equipo necesitas la dirección de un servidor accesible en una red privada que permita tu nombre. El modo offline no verifica identidades. No expongas el servidor de prueba a Internet.
+Cada nombre tiene su carpeta dentro de Perfiles. Esta carpeta contiene datos personales y partidas, no la compartas.
+
+ACTUALIZACIONES
+El campo GitHub es opcional. Escribe solo un repositorio público de confianza en formato usuario/repositorio. El lanzador consulta las publicaciones al abrirse si ya guardaste el repositorio. Pulsa Buscar actualización para descargar el ZIP y verificar su SHA-256. Extrae el ZIP nuevo en otra carpeta. Conserva Perfiles y haz una copia de tus mundos antes de actualizar.
+El servidor no forma parte de este ZIP. Usa la misma versión del fork en el servidor para probar la voz y las parcelas.
+
+Basado en https://github.com/horizon-rust/horizon
+No es un producto oficial de Minecraft. No está aprobado por Mojang ni Microsoft.
