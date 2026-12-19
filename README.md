@@ -13,7 +13,13 @@ Cliente experimental de Horizon para Windows x64, orientado a partidas privadas 
 3. Prepara tu propia copia de Minecraft Java 26.3. El botón Jugar se habilita tras verificar los recursos.
 4. Entra en Multijugador para conectarte a un servidor compatible.
 
-El ZIP contiene el cliente y el lanzador. Los recursos de Minecraft y el servidor configurado se obtienen por separado. La descarga completa requiere una cuenta de Microsoft con Minecraft Java. No compartas tus perfiles ni tu instalación usada.
+El ZIP del cliente contiene el juego de Horizon y el lanzador. Los recursos de Minecraft se obtienen por separado. La descarga completa requiere una cuenta de Microsoft con Minecraft Java. No compartas tus perfiles ni tu instalación usada.
+
+## Servidor para Windows
+
+[Descargar Horizon Black Server Beta 11](https://github.com/CesarAcostaPy/Horizon-Black/releases/download/v0.1.0-beta.11/HorizonBlack-Server-v0.1.0-beta.11-win-x64.zip) · [Guía de configuración](tools/horizon-black/server/README.md)
+
+Incluye el motor dedicado, el preparador y una configuración de prueba para la misma PC. Abre **Servidor.cmd** después de preparar los recursos y aceptar la EULA. La dirección inicial es **127.0.0.1:25565**. No expongas el modo offline a Internet.
 
 ## Multijugador
 

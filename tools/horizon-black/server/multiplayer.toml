@@ -1,0 +1,13 @@
+[voice]
+enabled = true
+range = 32
+
+[claims]
+enabled = true
+max_chunks = 16
+
+[sleep]
+percentage = 50
+
+[permissions]
+claims = 0
