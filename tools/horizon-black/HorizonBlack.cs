@@ -11,7 +11,7 @@ using System.Security.Cryptography;
 using System.Threading.Tasks;
 
 class HorizonBlack : Form {
-    const string VersionTag = "v0.1.0-beta.10";
+    const string VersionTag = "v0.1.0-beta.11";
     static readonly string Root = AppDomain.CurrentDomain.BaseDirectory;
     static readonly string Data = Path.Combine(Root,"Perfiles");
     static readonly string Settings = Path.Combine(Data,"preferencias.txt");
@@ -59,17 +59,71 @@ class HorizonBlack : Form {
             return m.minecraft=="26.3" && m.schema==7 && Directory.Exists(Path.Combine(folder,"assets")) && Directory.Exists(Path.Combine(folder,"data"));
         } catch { return false; }
     }
-    void RefreshFiles(){
-        if(Valid(Local))resources=Local;
-        else if(Valid(Path.Combine(Local,"Recursos")))resources=Path.Combine(Local,"Recursos");
-        else if(Valid(Prepared))resources=Prepared;
-        else if(!Valid(resources))resources="";
+    static string MissingFile(string folder){
+        using(var input=typeof(HorizonBlack).Assembly.GetManifestResourceStream("Required26.gz"))
+        using(var gzip=new System.IO.Compression.GZipStream(input,System.IO.Compression.CompressionMode.Decompress))
+        using(var reader=new StreamReader(gzip)){
+            var groups=reader.ReadToEnd().Split('\n').GroupBy(f=>Path.GetDirectoryName(f));
+            foreach(var group in groups){
+                var dir=new DirectoryInfo(Path.Combine(folder,group.Key));
+                if(!dir.Exists)return group.Key;
+                var present=new System.Collections.Generic.HashSet<string>(
+                    dir.EnumerateFiles().Where(f=>f.Length>0||f.Name==".mcassetsroot").Select(f=>f.Name),
+                    StringComparer.OrdinalIgnoreCase);
+                foreach(var path in group)if(!present.Contains(Path.GetFileName(path)))return path;
+            }
+        }
+        return null;
+    }
+    static string VerifyFiles(out string selected){
+        selected="";
+        if(CheckPortable()!=0 || !File.Exists(Path.Combine(VersionDir,"research-lock.json")))
+            return "Faltan componentes en Motor. Extrae el ZIP completo.";
+        if(File.Exists(Path.Combine(Motor,"black.pending")))return "Descarga pendiente. Pulsa Reanudar.";
+        string problem=HasLocal()?"Pulsa Preparar para convertir los archivos locales.":"Añade los archivos a data o descarga con Microsoft.";
+        foreach(var folder in new[]{Local,Path.Combine(Local,"Recursos"),Prepared}){
+            if(!File.Exists(Path.Combine(folder,"horizon-resources.json")))continue;
+            try{
+                var missing=MissingFile(folder);
+                if(missing!=null){problem="Falta o está vacío el archivo "+missing;continue;}
+                if(!Valid(folder)){problem="Los recursos no corresponden a Minecraft Java 26.3.";continue;}
+                var info=new ProcessStartInfo(Path.Combine(VersionDir,"horizon-prepare.exe"),
+                    "--check --root \""+VersionDir+"\" --output \""+folder+"\""){
+                    WorkingDirectory=VersionDir,UseShellExecute=false,CreateNoWindow=true
+                };
+                using(var check=Process.Start(info)){
+                    if(!check.WaitForExit(30000)){check.Kill();problem="La verificación tardó demasiado.";continue;}
+                    if(check.ExitCode!=0){problem="Horizon detectó recursos incompletos o incompatibles. Vuelve a prepararlos.";continue;}
+                }
+                selected=folder;
+                return "";
+            }catch(Exception ex){problem="No se pudo verificar la instalación. "+ex.Message;}
+        }
+        return problem;
+    }
+    async void RefreshAfterAction(){await RefreshFiles();}
+    bool checking;
+    async Task<bool> RefreshFiles(){
+        if(installing||busy||checking)return false;
+        checking=true;
+        play.Enabled=download.Enabled=false;
+        status.Text="Verificando archivos…";status.ForeColor=Accent;
+        phase.Text="";bar.Visible=true;
+        string selected="",problem;
+        try{problem=await Task.Run(()=>VerifyFiles(out selected));}
+        catch(Exception ex){problem=ex.Message;selected="";}
+        checking=false;
+        if(IsDisposed||Disposing)return false;
+        resources=selected;
         bool ready=resources!="";
-        status.Text=ready?"Recursos listos":HasLocal()?"Minecraft 26.3 detectado en data":"Faltan recursos";
-        status.ForeColor=ready?Color.LightGreen:Accent;
-        play.Enabled=ready&&!busy&&!installing;
+        bar.Visible=false;
+        status.Text=ready?"Recursos verificados":"Instalación incompleta";
+        status.ForeColor=ready?Color.LightGreen:Color.Salmon;
+        phase.Text=problem;
         download.Text=File.Exists(Path.Combine(Motor,"black.pending"))?"Reanudar":HasLocal()?"Preparar":"Descargar";
-        if(!installing)phase.Text=ready?"":HasLocal()?"Pulsa Preparar para convertir los archivos locales. Puede requerir Internet.":"Añade los archivos a data o descarga con Microsoft.";
+        download.Enabled=true;
+        play.Enabled=ready;
+        return ready;
     }
     void SaveSettings(){
         Directory.CreateDirectory(Data);
@@ -115,7 +169,9 @@ class HorizonBlack : Form {
         play.Height=71;play.BackColor=Color.FromArgb(83,178,55);play.ForeColor=Color.White;
         play.Font=new Font("Segoe UI",20,FontStyle.Bold);
         play.FlatAppearance.MouseOverBackColor=Color.FromArgb(98,198,64);
+        play.EnabledChanged+=delegate{play.BackColor=play.Enabled?Color.FromArgb(83,178,55):Color.FromArgb(65,69,76);};
         play.Paint+=delegate(object sender,PaintEventArgs e){
+            if(!play.Enabled)return;
             using(var top=new SolidBrush(Color.FromArgb(143,224,91)))
             using(var bottom=new SolidBrush(Color.FromArgb(36,102,36))){
                 e.Graphics.FillRectangle(top,0,0,play.Width,4);
@@ -125,7 +181,8 @@ class HorizonBlack : Form {
         FormClosing+=delegate(object sender,FormClosingEventArgs e){if(installing){e.Cancel=true;Error("Espera a que termine la preparación.");}};
         AcceptButton=play;
         if(repo.Text.Length>0)Shown+=delegate{Check(null,EventArgs.Empty);};
-        RefreshFiles();
+        play.Enabled=download.Enabled=false;
+        Shown+=async delegate{await RefreshFiles();};
     }
     class PlayerAccount { public string name{get;set;} public bool selected{get;set;} }
     class AccountInfo { public PlayerAccount[] accounts{get;set;}public bool owner{get;set;} public bool sign_in_configured{get;set;}}
@@ -177,7 +234,7 @@ class HorizonBlack : Form {
     }
     async void DownloadGame(object sender,EventArgs args){
         if(transfer!=null && sender==download){download.Enabled=false;transfer.Cancel();return;}
-        if(installing||busy)return;
+        if(installing||busy||checking)return;
         if(!File.Exists(Horizon)||!File.Exists(Path.Combine(VersionDir,"horizon-prepare.exe"))){
             Error("Falta el motor de descarga. Extrae el ZIP completo antes de iniciar.");return;
         }
@@ -227,7 +284,7 @@ class HorizonBlack : Form {
             if(!local)File.Delete(Path.Combine(Motor,"black.pending"));
         }catch(OperationCanceledException){ }
         catch(Exception ex){Error(ex.Message);}
-        finally{installing=false;bar.Visible=false;download.Enabled=true;RefreshFiles();}
+        finally{installing=false;bar.Visible=false;download.Enabled=true;RefreshAfterAction();}
     }
     static Process StartGame(string folder,string player,string address,bool test){
         if(!Regex.IsMatch(player,@"\A[A-Za-z0-9_]{1,16}\z"))throw new Exception("Usa de 1 a 16 letras sin acentos, números o guiones bajos.");
@@ -250,6 +307,7 @@ class HorizonBlack : Form {
     }
     async void RunGame(object sender,EventArgs e){
         try{
+            if(!play.Enabled||!await RefreshFiles())return;
             SaveSettings();
             using(var game=StartGame(resources,nameBox.Text.Trim(),"",false)){
                 busy=true;download.Enabled=false;play.Enabled=false;play.Text="JUGANDO";
@@ -257,7 +315,7 @@ class HorizonBlack : Form {
                 if(game.ExitCode!=0)Error("El juego se cerró con el código "+game.ExitCode+". Revisa los registros de Perfiles.");
             }
         }catch(Exception ex){Error(ex.Message);}
-        finally{busy=false;download.Enabled=true;play.Text="JUGAR";RefreshFiles();}
+        finally{busy=false;download.Enabled=true;play.Text="JUGAR";RefreshAfterAction();}
     }
     class Asset {public string name{get;set;} public string browser_download_url{get;set;} public string digest{get;set;}}
     class Release {public string tag_name{get;set;} public Asset[] assets{get;set;}}
@@ -307,9 +365,17 @@ class HorizonBlack : Form {
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             using(var window=new HorizonBlack()){
+                if(args.Length==1 && args[0]=="--verify-files"){
+                    string path;
+                    var error=VerifyFiles(out path);
+                    File.WriteAllText(Path.Combine(Root,"verify.txt"),error==""?"OK":error);
+                    return error==""?0:2;
+                }
                 if(args.Length==1 && args[0]=="--check-portable"){return CheckPortable();}
                 if(args.Length==1 && (args[0]=="--smoke" || args[0]=="--test-local")){
                     window.Show();Application.DoEvents();
+                    while(window.checking){Application.DoEvents();System.Threading.Thread.Sleep(15);}
+                    if(!window.play.Enabled)return 2;
                     using(var bmp=new Bitmap(window.Width,window.Height)){window.DrawToBitmap(bmp,new Rectangle(0,0,bmp.Width,bmp.Height));bmp.Save(Path.Combine(Root,"test.png"));}
                     using(var p=StartGame(window.resources,"JugadorDos",args[0]=="--test-local"?"127.0.0.1:25567":"",true)){p.WaitForExit();return p.ExitCode;}
                 }
