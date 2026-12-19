@@ -11,11 +11,15 @@ using System.Security.Cryptography;
 using System.Threading.Tasks;
 
 class Metalurgia : Form {
-    const string VersionTag = "v0.1.0-beta.1";
+    const string VersionTag = "v0.1.0-beta.2";
     static readonly string Root = AppDomain.CurrentDomain.BaseDirectory;
     static readonly string Data = Path.Combine(Root,"Perfiles");
     static readonly string Settings = Path.Combine(Data,"preferencias.txt");
-    static readonly string Horizon = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Programs","Horizon Launcher","horizon-launcher.exe");
+    const string GameTag="metalurgia-26.3";
+    static readonly string Motor=Path.Combine(Root,"Motor");
+    static readonly string Horizon=Path.Combine(Motor,"horizon-launcher.exe");
+    static readonly string VersionDir=Path.Combine(Motor,"versions",GameTag);
+    static readonly string Prepared=Path.Combine(VersionDir,".local","horizon-client","26.3");
     static readonly Color Ink = Color.FromArgb(24,24,32), Rose = Color.FromArgb(255,172,196);
     TextBox nameBox, server, repo;
     Label status, notice;
@@ -49,7 +53,7 @@ class Metalurgia : Form {
         } catch { return false; }
     }
     static string Detect(string saved) {
-        foreach(string d in new[]{saved, Path.Combine(Root,"Recursos"),Path.Combine(Root,"resources"), Path.GetFullPath(Path.Combine(Root,"..","PruebaLocal","Recursos"))})
+        foreach(string d in new[]{saved,Prepared, Path.Combine(Root,"Recursos"),Path.Combine(Root,"resources"), Path.GetFullPath(Path.Combine(Root,"..","PruebaLocal","Recursos"))})
             if(Valid(d))return d;
         var home=Environment.GetEnvironmentVariable("HORIZON_LAUNCHER_HOME")??Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),"horizon-launcher");
         var dir=Path.Combine(home,"versions");
@@ -65,14 +69,14 @@ class Metalurgia : Form {
         resources=Detect(resources);
         status.Text=resources==""?"Faltan los recursos de Minecraft Java 26.3":"Recursos 26.3 disponibles";
         status.ForeColor=resources==""?Rose:Color.LightGreen;
-        play.Enabled=resources!="" && !busy;
+        play.Enabled=resources!="" && !busy && !installing;
     }
     void SaveSettings(){
         Directory.CreateDirectory(Data);
         File.WriteAllLines(Settings,new[]{nameBox.Text.Trim(),server.Text.Trim(),resources,repo.Text.Trim()});
     }
     Metalurgia(){
-        Text="Horizon Metalurgia"; ClientSize=new Size(640,509); BackColor=Ink;
+        Text="Horizon Metalurgia"; ClientSize=new Size(640,633); BackColor=Ink;
         StartPosition=FormStartPosition.CenterScreen; FormBorderStyle=FormBorderStyle.FixedSingle; MaximizeBox=false;
         var prefs=File.Exists(Settings)?File.ReadAllLines(Settings):new string[0];
         resources=prefs.ElementAtOrDefault(2)??"";
@@ -82,34 +86,105 @@ class Metalurgia : Form {
         Caption("Jugador",30,83,210); Caption("Servidor privado · vacío para abrir el menú",266,83,350);
         nameBox=Field(prefs.ElementAtOrDefault(0)??"JugadorDos",30,111,212);
         server=Field(prefs.ElementAtOrDefault(1)??"",266,111,344);
-        status=Caption("",30,166,580);
-        ActionButton("Elegir carpeta",30,196,170,delegate{
+        var menu=new ContextMenuStrip();
+        var current=new ToolStripMenuItem("Minecraft Java 26.3 · Metalurgia"){Checked=true};
+        menu.Items.Add(current);
+        ActionButton("Minecraft Java 26.3     ▾",30,161,212,delegate(object sender,EventArgs e){
+            menu.Show((Control)sender,0,39);
+        });
+        status=Caption("",266,169,346);
+        phase=Caption("Elige Descargar para preparar tu propia copia desde Mojang.",30,268,580);phase.Height=36;
+        bar=Put(new ProgressBar{Style=ProgressBarStyle.Marquee,Visible=false},"",30,304,580,6,10,Rose);
+        ActionButton("Elegir carpeta",30,216,170,delegate{
             using(var dlg=new FolderBrowserDialog{Description="Carpeta que contiene horizon-resources.json"}){
                 if(dlg.ShowDialog()!=DialogResult.OK)return;
                 if(!Valid(dlg.SelectedPath)){Error("Elige la carpeta preparada por Horizon para Java 26.3 (esquema 7).");return;}
                 resources=dlg.SelectedPath;SaveSettings();RefreshFiles();
             }
         });
-        ActionButton("Preparar con Horizon",211,196,219,delegate{
-            if(!File.Exists(Horizon)){
-                Error("Instala Horizon desde su página oficial, inicia sesión y prepara la versión 26.3. Luego vuelve aquí y pulsa Detectar.");
-                Process.Start("https://playhorizon.dev/");return;
-            }
-            var answer=MessageBox.Show(this,"¿Ya iniciaste sesión y tienes instalada una versión de Horizon compatible? Pulsa Sí para descargar desde Mojang con Horizon o No para abrir su lanzador.","Recursos oficiales",MessageBoxButtons.YesNoCancel);
-            if(answer==DialogResult.Cancel)return;
-            var proc=Process.Start(Horizon,answer==DialogResult.Yes?"prepare --download":"");
-            if(proc!=null){proc.Exited+=delegate{if(!IsDisposed && IsHandleCreated)BeginInvoke((Action)RefreshFiles);};proc.EnableRaisingEvents=true;}
-        });
-        ActionButton("Detectar",441,196,169,delegate{RefreshFiles();});
-        Caption("GitHub · repositorio público opcional (usuario/repositorio)",30,262,580);
-        repo=Field(prefs.ElementAtOrDefault(3)??"",30,292,330);
-        update=ActionButton("Buscar actualización",373,287,237,Check);
-        notice=Put(new Label(),"Para probar en esta PC, inicia Servidor.cmd y usa 127.0.0.1:25565.",30,348,580,56,10,Color.LightGray);
-        play=ActionButton("JUGAR",30,420,580,RunGame);
+        download=ActionButton("Descargar / reparar",211,216,219,DownloadGame);
+        download.ForeColor=Rose;
+        ActionButton("Detectar",441,216,169,delegate{RefreshFiles();});
+        Caption("GitHub · repositorio público opcional (usuario/repositorio)",30,338,580);
+        repo=Field(prefs.ElementAtOrDefault(3)??"",30,370,330);
+        update=ActionButton("Buscar actualización",373,365,237,Check);
+        notice=Put(new Label(),"Para probar en esta PC, inicia Servidor.cmd y usa 127.0.0.1:25565.",30,431,580,56,10,Color.LightGray);
+        play=ActionButton("JUGAR",30,504,580,RunGame);
         play.Height=56;play.BackColor=Rose;play.ForeColor=Ink;play.Font=new Font("Segoe UI",13,FontStyle.Bold);
+        Caption("Servidor offline · usa una red privada y un nombre autorizado.",30,582,580);
+        FormClosing+=delegate(object sender,FormClosingEventArgs e){if(installing){e.Cancel=true;Error("Espera a que termine la preparación.");}};
         AcceptButton=play;
         if(repo.Text.Length>0)Shown+=delegate{Check(null,EventArgs.Empty);};
         RefreshFiles();
+    }
+    class AccountInfo {public bool owner{get;set;} public bool sign_in_configured{get;set;}}
+    bool installing;
+    Button download;
+    Label phase;
+    ProgressBar bar;
+
+    // Only the official child process talks to Microsoft and manages account storage.
+    async Task<string> Official(string arguments){
+        var info=new ProcessStartInfo(Horizon,arguments){
+            UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,
+            RedirectStandardError=true,WorkingDirectory=Motor
+        };
+        info.EnvironmentVariables["HORIZON_LAUNCHER_HOME"]=Motor;
+        info.EnvironmentVariables["HORIZON_HOME"]=Path.Combine(Data,"Horizon");
+        info.EnvironmentVariables["HORIZON_LAUNCHER_NO_SELF_UPDATE"]="1";
+        using(var child=new Process{StartInfo=info}){
+            child.Start();
+            var output=child.StandardOutput.ReadToEndAsync();
+            string line, last="";
+            while((line=await child.StandardError.ReadLineAsync())!=null){
+                if(arguments=="account sign-in"){
+                    var match=Regex.Match(line,@"enter the code ([A-Za-z0-9-]{4,20})");
+                    if(match.Success){
+                        string code=match.Groups[1].Value;
+                        phase.Text="Microsoft · introduce "+code+" en microsoft.com/link. No compartas el código.";
+                        try{Process.Start("https://www.microsoft.com/link");}catch{ /* The link is also visible in the window. */ }
+                    }
+                } else if(line.Length>0){
+                    last=line;
+                    if(arguments.StartsWith("prepare")){
+                        if(line.IndexOf("Java",StringComparison.OrdinalIgnoreCase)>=0)phase.Text="Preparando Java para la importación…";
+                        else if(line.IndexOf("download",StringComparison.OrdinalIgnoreCase)>=0)phase.Text="Descargando archivos desde Mojang…";
+                        else phase.Text="Preparando los recursos del juego. Esto puede tardar varios minutos.";
+                    }
+                }
+            }
+            await Task.Run(()=>child.WaitForExit());
+            string result=await output;
+            if(child.ExitCode!=0)throw new Exception(arguments=="account sign-in"?
+                "No se completó el acceso a Microsoft. Verifica la cuenta y vuelve a intentarlo.":
+                "Horizon no pudo completar la operación. "+last.Substring(0,Math.Min(350,last.Length)));
+            return result;
+        }
+    }
+    async void DownloadGame(object sender,EventArgs args){
+        if(installing||busy)return;
+        if(!File.Exists(Horizon)||!File.Exists(Path.Combine(VersionDir,"horizon-prepare.exe"))){
+            Error("Falta el motor de descarga. Extrae el ZIP completo antes de iniciar.");return;
+        }
+        try{
+            installing=true;download.Enabled=false;play.Enabled=false;bar.Visible=true;
+            SaveSettings();
+            phase.Text="Comprobando la cuenta con Horizon…";
+            var account=new JavaScriptSerializer().Deserialize<AccountInfo>(await Official("account list --json"));
+            if(!account.owner){
+                if(!account.sign_in_configured)throw new Exception("El motor instalado no admite el inicio de sesión.");
+                if(MessageBox.Show(this,"Se abrirá Microsoft para vincular tu cuenta con Minecraft Java a Horizon. Usa solo el código de esta ventana. ¿Continuar?","Minecraft Java 26.3",MessageBoxButtons.YesNo)!=DialogResult.Yes){phase.Text="Descarga cancelada.";return;}
+                phase.Text="Solicitando el código a Microsoft…";
+                await Official("account sign-in");
+                account=new JavaScriptSerializer().Deserialize<AccountInfo>(await Official("account list --json"));
+                if(!account.owner)throw new Exception("Selecciona una cuenta con Minecraft Java Edition.");
+            }
+            phase.Text="Descargando Minecraft Java 26.3 desde Mojang…";
+            await Official("prepare --download --version "+GameTag);
+            if(!Valid(Prepared))throw new Exception("La preparación terminó sin recursos compatibles. Vuelve a intentarlo.");
+            resources=Prepared;SaveSettings();phase.Text="Minecraft Java 26.3 está listo para jugar.";
+        }catch(Exception ex){phase.Text="Se detuvo la preparación. Puedes volver a intentarlo.";Error(ex.Message);}
+        finally{installing=false;bar.Visible=false;download.Enabled=true;RefreshFiles();}
     }
     static Process StartGame(string folder,string player,string address,bool test){
         if(!Regex.IsMatch(player,@"\A[A-Za-z0-9_]{1,16}\z"))throw new Exception("Usa de 1 a 16 letras sin acentos, números o guiones bajos.");
@@ -133,12 +208,12 @@ class Metalurgia : Form {
         try{
             SaveSettings();
             using(var game=StartGame(resources,nameBox.Text.Trim(),server.Text.Trim(),false)){
-                busy=true;play.Enabled=false;play.Text="JUGANDO";
+                busy=true;download.Enabled=false;play.Enabled=false;play.Text="JUGANDO";
                 await Task.Run(()=>game.WaitForExit());
                 if(game.ExitCode!=0)Error("El juego se cerró con el código "+game.ExitCode+". Revisa los registros de Perfiles.");
             }
         }catch(Exception ex){Error(ex.Message);}
-        finally{busy=false;play.Text="JUGAR";RefreshFiles();}
+        finally{busy=false;download.Enabled=true;play.Text="JUGAR";RefreshFiles();}
     }
     class Asset {public string name{get;set;} public string browser_download_url{get;set;} public string digest{get;set;}}
     class Release {public string tag_name{get;set;} public Asset[] assets{get;set;}}
@@ -177,11 +252,17 @@ class Metalurgia : Form {
         }catch(Exception ex){notice.Text="No se pudo actualizar. "+ex.Message;}
         finally{update.Enabled=true;if(temp!=null && File.Exists(temp))File.Delete(temp);}
     }
+    static int CheckPortable(){
+        return File.Exists(Horizon) && File.Exists(Path.Combine(VersionDir,"horizon-prepare.exe")) &&
+        File.Exists(Path.Combine(VersionDir,".installed")) && File.Exists(Path.Combine(VersionDir,"exporters","manifest.json")) ?
+        0 : 2;
+    }
     [STAThread] static int Main(string[] args){
         try{
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             using(var window=new Metalurgia()){
+                if(args.Length==1 && args[0]=="--check-portable"){return CheckPortable();}
                 if(args.Length==1 && (args[0]=="--smoke" || args[0]=="--test-local")){
                     window.Show();Application.DoEvents();
                     using(var bmp=new Bitmap(window.Width,window.Height)){window.DrawToBitmap(bmp,new Rectangle(0,0,bmp.Width,bmp.Height));bmp.Save(Path.Combine(Root,"test.png"));}
@@ -193,4 +274,3 @@ class Metalurgia : Form {
         }catch(Exception e){if(args.Length==0)MessageBox.Show(e.Message);else File.WriteAllText(Path.Combine(Root,"test-error.txt"),e.ToString());return 1;}
     }
 }
-
