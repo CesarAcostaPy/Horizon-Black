@@ -151,6 +151,18 @@ internal sealed class BlackDownloads {
         foreach(var e in files.Values)Validate(e);
         return files;
     }
+    internal static async Task<int> TestPublicDownload(string root){
+        var folder=Path.Combine(root,Guid.NewGuid().ToString("N"));
+        using(var http=new HttpClient(new HttpClientHandler{AllowAutoRedirect=false})){
+            var probe=new BlackDownloads(folder,http,CancellationToken.None,(pct,msg)=>{});
+            var plan=await probe.Catalog().ConfigureAwait(false);
+            // Damage only the disposable test copy and exercise the normal repair path.
+            File.WriteAllText(probe.PathFor("minecraft/versions/26.3/26.3.json"),"test");
+            var repaired=await probe.Catalog().ConfigureAwait(false);
+            if(plan.Count!=repaired.Count || plan.Count==0)throw new IOException("Catálogo incompleto.");
+            return plan.Count;
+        }
+    }
     internal async Task Install(bool owner){
         if(!owner)throw new UnauthorizedAccessException("Verifica la propiedad de Minecraft Java con Microsoft.");
         var files=await Catalog().ConfigureAwait(false);

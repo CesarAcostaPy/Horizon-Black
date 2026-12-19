@@ -1,7 +1,10 @@
-Horizon Black · v0.1.0-beta.6 · Windows x64
+Horizon Black · v0.1.0-beta.7 · Windows x64
 Cliente de prueba sin firma para servidores privados en modo offline.
 
 Extrae todo el ZIP en una carpeta donde puedas escribir y abre HorizonBlack.exe. No muevas horizon-client.exe por separado.
+
+PROBAR SIN CUENTA
+El botón inferior descarga el manifiesto y el índice públicos, verifica sus hashes y repara una copia alterada del manifiesto en Perfiles/Pruebas. No descarga los archivos del juego.
 
 DESCARGA LIMPIA
 Pulsa Descarga limpia para probar la instalación desde cero con tu cuenta de Microsoft. Cada descarga limpia nueva crea una carpeta en Descargas y ocupa espacio adicional. Solo se activa al terminar la verificación. Para volver a la instalación anterior, pulsa Recursos y elige su carpeta original.

@@ -11,7 +11,7 @@ using System.Security.Cryptography;
 using System.Threading.Tasks;
 
 class HorizonBlack : Form {
-    const string VersionTag = "v0.1.0-beta.6";
+    const string VersionTag = "v0.1.0-beta.7";
     static readonly string Root = AppDomain.CurrentDomain.BaseDirectory;
     static readonly string Data = Path.Combine(Root,"Perfiles");
     static readonly string Settings = Path.Combine(Data,"preferencias.txt");
@@ -142,7 +142,17 @@ class HorizonBlack : Form {
         notice=Put(new Label(),"Para probar en esta PC, inicia Servidor.cmd y usa 127.0.0.1:25565.",30,431,580,56,10,Color.LightGray);
         play=ActionButton("JUGAR",30,504,580,RunGame);
         play.Height=56;play.BackColor=Accent;play.ForeColor=Ink;play.Font=new Font("Segoe UI",13,FontStyle.Bold);
-        Caption("Servidor offline · usa una red privada y un nombre autorizado.",30,582,580);
+        Caption("Prueba del motor · solo metadatos públicos",30,588,337);
+        ActionButton("Probar sin cuenta",375,579,235,async delegate{
+            if(installing||busy)return;
+            installing=true;bar.Visible=true;Enabled=false;
+            try{
+                phase.Text="Descargando y verificando el catálogo de Mojang…";
+                int count=await BlackDownloads.TestPublicDownload(Path.Combine(Data,"Pruebas"));
+                phase.Text="Descarga y reparación correctas. "+count+" archivos identificados. El juego no se instaló.";
+            }catch(Exception ex){phase.Text="Prueba fallida. "+ex.Message;}
+            finally{Enabled=true;installing=false;bar.Visible=false;}
+        });
         FormClosing+=delegate(object sender,FormClosingEventArgs e){if(installing){e.Cancel=true;Error("Espera a que termine la preparación.");}};
         AcceptButton=play;
         if(repo.Text.Length>0)Shown+=delegate{Check(null,EventArgs.Empty);};
