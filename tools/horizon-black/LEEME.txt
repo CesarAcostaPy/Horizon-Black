@@ -1,4 +1,4 @@
-Horizon Black · v0.1.0-beta.11 · Windows x64
+Horizon Black · v0.1.0-beta.12 · Windows x64
 
 Extrae el ZIP completo en una ruta corta con permisos de escritura.
 Coloca la carpeta data junto a HorizonBlack.exe. El lanzador reconoce data/versions/26.3/26.3.jar con data/assets y data/libraries. También acepta recursos de Horizon ya preparados en data o data/Recursos.

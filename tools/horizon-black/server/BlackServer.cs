@@ -74,7 +74,7 @@ class BlackServer {
     [STAThread] static int Main(){
         try{
             Directory.SetCurrentDirectory(Root);
-            Console.WriteLine("HORIZON BLACK  /  Servidor dedicado  /  Beta 11");
+            Console.WriteLine("HORIZON BLACK  /  Servidor dedicado  /  Beta 12");
             Seed("server.properties",null);Seed("multiplayer.toml",null);
             Seed("eula.txt","# https://aka.ms/MinecraftEULA"+Environment.NewLine+"eula=false"+Environment.NewLine);
             if(!File.ReadLines("eula.txt").Any(line=>line.Trim()=="eula=true"))

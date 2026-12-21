@@ -1,4 +1,4 @@
-# Horizon Black Server · Beta 11 · Windows x64
+# Horizon Black Server · Beta 12 · Windows x64
 
 ## Servidor independiente
 
@@ -24,8 +24,9 @@ El paquete anterior incluye Servidor.cmd y el lanzador. En ese paquete los archi
 
 ## Compilar en Windows
 
-En PowerShell desde la raíz del repositorio, con el cliente de esta versión ya compilado, ejecuta:
+En PowerShell, desde la raíz del repositorio, compila el motor compartido y luego el servidor independiente.
 
 ```powershell
+cargo build --locked --release -p horizon-client --bin horizon-client
 .\tools\horizon-black\server\build-server.ps1 -Engine .\target\release\horizon-client.exe -Output .\HorizonBlack-Server.exe
 ```

@@ -11,7 +11,7 @@ using System.Security.Cryptography;
 using System.Threading.Tasks;
 
 class HorizonBlack : Form {
-    const string VersionTag = "v0.1.0-beta.11";
+    const string VersionTag = "v0.1.0-beta.12";
     static readonly string Root = AppDomain.CurrentDomain.BaseDirectory;
     static readonly string Data = Path.Combine(Root,"Perfiles");
     static readonly string Settings = Path.Combine(Data,"preferencias.txt");
